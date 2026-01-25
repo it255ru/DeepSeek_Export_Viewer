@@ -1,0 +1,2767 @@
+<html>
+<head>
+    <title>ChatGPT Data Export</title>
+    <!-- Prism.js для подсветки синтаксиса -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+    <style>
+      :root {
+        --primary-color: #2563eb;
+        --primary-hover: #1d4ed8;
+        --bg-color: #f8fafc;
+        --surface-color: #ffffff;
+        --border-color: #e2e8f0;
+        --text-main: #334155;
+        --text-muted: #64748b;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        height: 100vh;
+        display: flex;
+        overflow: hidden;
+      }
+      #layout {
+        display: flex;
+        width: 100%;
+      }
+      #sidebar {
+        width: 320px;
+        background: var(--surface-color);
+        border-right: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+      #main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .sidebar-header {
+        padding: 16px;
+        border-bottom: 1px solid var(--border-color);
+      }
+      .sidebar-header-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sidebar-title {
+        margin: 0 0 12px 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .sidebar-header-top .sidebar-title {
+        margin: 0;
+      }
+      .sidebar-header-top {
+        margin-bottom: 12px;
+      }
+      .search-box {
+        position: relative;
+      }
+      .search-icon {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        font-size: 14px;
+      }
+      .sidebar-search {
+        width: 100%;
+        padding: 10px 10px 10px 32px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        background: var(--bg-color);
+        font-size: 14px;
+        box-sizing: border-box;
+        outline: none;
+      }
+      .sidebar-search:focus { border-color: var(--primary-color); }
+      .sidebar-meta {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .sidebar-hint {
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .sidebar-progress {
+        margin-top: 8px;
+        display: none;
+        gap: 6px;
+        align-items: center;
+      }
+      .progress-bar {
+        position: relative;
+        height: 6px;
+        flex: 1;
+        background: #e5e7eb;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .progress-bar-fill {
+        position: absolute;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 0%;
+        background: var(--primary-color);
+        transition: width 0.2s ease;
+      }
+      .progress-text {
+        font-size: 11px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .sidebar-list {
+        flex: 1;
+        overflow-y: auto;
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .sidebar-group {
+        margin: 12px 0 6px 0;
+        padding: 4px 16px;
+        font-size: 12px;
+        color: var(--text-muted);
+        border-top: 1px solid var(--border-color);
+      }
+      .sidebar-item {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border-color);
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .sidebar-item:hover { background-color: #f1f5f9; }
+      .sidebar-item.active { background-color: #eff6ff; border-left: 3px solid var(--primary-color); }
+      .sidebar-item-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sidebar-title-text {
+        font-weight: 500;
+        font-size: 14px;
+        color: var(--text-main);
+        flex: 1;
+        min-width: 0;
+        word-break: break-word;
+      }
+      .sidebar-date {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .toolbar {
+        height: 64px;
+        background: var(--surface-color);
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 24px;
+        gap: 16px;
+      }
+      .path-control {
+        display: flex;
+        align-items: center;
+        flex: 1;
+        gap: 10px;
+        max-width: 640px;
+      }
+      .path-input {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        font-size: 13px;
+        background: var(--bg-color);
+      }
+      .btn {
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        border: 1px solid transparent;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.2s;
+      }
+      .btn-small {
+        padding: 6px 10px;
+        font-size: 12px;
+        gap: 6px;
+      }
+      .btn-primary { background-color: var(--primary-color); color: white; }
+      .btn-primary:hover { background-color: var(--primary-hover); }
+      .btn-secondary {
+        background-color: white;
+        border-color: var(--border-color);
+        color: var(--text-main);
+      }
+      .btn-secondary:hover { background-color: var(--bg-color); border-color: #cbd5e1; }
+      .btn-ghost { background: transparent; color: var(--text-muted); }
+      .btn-ghost:hover { background: #f1f5f9; color: var(--text-main); }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .action-group { display: flex; gap: 8px; }
+      .dropdown {
+        position: relative;
+      }
+      .dropdown-menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 8px);
+        background: #fff;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+        min-width: 220px;
+        padding: 6px;
+        display: none;
+        z-index: 1002;
+      }
+      .dropdown-menu.show {
+        display: block;
+      }
+      .dropdown-item {
+        width: 100%;
+        text-align: left;
+        padding: 8px 10px;
+        border: none;
+        background: transparent;
+        font-size: 13px;
+        cursor: pointer;
+        border-radius: 6px;
+        color: var(--text-main);
+      }
+      .dropdown-item:hover {
+        background: var(--bg-color);
+      }
+      .workspace {
+        flex: 1;
+        background: var(--bg-color);
+        padding: 24px;
+        overflow-y: auto;
+        position: relative;
+      }
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: absolute;
+        inset: 0;
+        padding: 24px;
+        pointer-events: none;
+        color: var(--text-muted);
+        text-align: center;
+      }
+      .empty-icon {
+        font-size: 48px;
+        margin-bottom: 16px;
+        opacity: 0.5;
+      }
+      .empty-title {
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--text-main);
+        margin-bottom: 8px;
+      }
+      .conversation {
+        border: 1px solid var(--border-color);
+        padding: 20px;
+        background-color: #fff;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        margin-bottom: 16px;
+      }
+      .conversation.alt {
+        background-color: #f7f9fc;
+      }
+      .conversation .dialog-start {
+        background-color: #fff3e0;
+        border-left: 4px solid #ff9800;
+      }
+      .conversation .dialog-start .author {
+        color: #e65100;
+      }
+      .dialog-end {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 2px dashed var(--border-color);
+        text-align: center;
+        color: #999;
+        font-size: 0.85em;
+      }
+      h4 {
+        font-family: sans-serif;
+        margin: 0 0 15px 0;
+        color: #333;
+      }
+      #root {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        max-width: 900px;
+        margin: 0 auto;
+      }
+      .conversation {
+        border: 1px solid #ddd;
+        padding: 20px;
+        background-color: #fff;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .conversation.alt {
+        background-color: #f7f9fc;
+      }
+      .conversation .dialog-start {
+        background-color: #fff3e0;
+        border-left: 4px solid #ff9800;
+      }
+      .conversation .dialog-start .author {
+        color: #e65100;
+      }
+      .dialog-end {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 2px dashed #ddd;
+        text-align: center;
+        color: #999;
+        font-size: 0.85em;
+      }
+      .message {
+        white-space: pre-wrap;
+        margin: 15px 0;
+        padding: 12px;
+        border-radius: 6px;
+        line-height: 1.6;
+      }
+      .message.user {
+        background-color: #e3f2fd;
+        border-left: 4px solid #2196f3;
+      }
+      .message.assistant {
+        background-color: #f9f9f9;
+        border-left: 4px solid #4caf50;
+      }
+      /* Таймлайн */
+      .timeline {
+        position: relative;
+        margin-top: 8px;
+        padding-left: 20px;
+      }
+      .timeline::before {
+        content: "";
+        position: absolute;
+        left: 7px;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background-color: #e0e0e0;
+      }
+      .timeline-item {
+        position: relative;
+        margin: 10px 0;
+      }
+      .timeline-item::before {
+        content: "";
+        position: absolute;
+        left: -16px;
+        top: 16px;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background-color: #90caf9;
+        border: 2px solid #fff;
+        box-shadow: 0 0 0 2px #e0e0e0;
+      }
+      .timeline-item.assistant::before {
+        background-color: #a5d6a7;
+      }
+      .bubble {
+        position: relative;
+        max-width: 88%;
+      }
+      .timeline-item.user .bubble {
+        margin-left: 12px;
+      }
+      .timeline-item.assistant .bubble {
+        margin-left: 12px;
+      }
+      .bubble::after {
+        content: "";
+        position: absolute;
+        left: -8px;
+        top: 18px;
+        width: 0;
+        height: 0;
+        border-top: 8px solid transparent;
+        border-bottom: 8px solid transparent;
+        border-right: 8px solid transparent;
+      }
+      .timeline-item.user .bubble::after {
+        border-right-color: #e3f2fd;
+      }
+      .timeline-item.assistant .bubble::after {
+        border-right-color: #f9f9f9;
+      }
+      .author {
+        font-weight: bold;
+        margin-bottom: 8px;
+        font-size: 0.9em;
+        color: #666;
+      }
+      .meta {
+        font-size: 0.8em;
+        color: #888;
+        margin: 4px 0 8px 0;
+      }
+      .content {
+        color: #333;
+      }
+      .error {
+        color: #d32f2f;
+        padding: 20px;
+        background-color: #ffebee;
+        border-radius: 8px;
+        text-align: center;
+      }
+      /* Стили для блоков кода */
+      .content pre[class*="language-"] {
+        margin: 10px 0;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+      .content code {
+        font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      }
+      .content p {
+        margin: 8px 0;
+      }
+      /* Inline code */
+      .content code:not([class*="language-"]) {
+        background-color: #f0f0f0;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 0.9em;
+      }
+      /* Markdown стили */
+      .content h1, .content h2, .content h3, 
+      .content h4, .content h5, .content h6 {
+        margin: 16px 0 8px 0;
+        font-weight: 600;
+        line-height: 1.25;
+        color: #1a1a1a;
+      }
+      .content h1 { font-size: 1.8em; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+      .content h2 { font-size: 1.5em; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+      .content h3 { font-size: 1.3em; }
+      .content h4 { font-size: 1.15em; }
+      .content h5 { font-size: 1em; }
+      .content h6 { font-size: 0.9em; color: #666; }
+      .content ul, .content ol {
+        margin: 8px 0;
+        padding-left: 24px;
+      }
+      .content li {
+        margin: 4px 0;
+        line-height: 1.5;
+      }
+      .content blockquote {
+        margin: 12px 0;
+        padding: 10px 16px;
+        border-left: 4px solid #ddd;
+        background-color: #f9f9f9;
+        color: #555;
+        font-style: italic;
+      }
+      .content hr {
+        margin: 20px 0;
+        border: none;
+        border-top: 2px solid #eee;
+      }
+      .content a {
+        color: #0366d6;
+        text-decoration: none;
+      }
+      .content a:hover {
+        text-decoration: underline;
+      }
+      .content strong {
+        font-weight: 600;
+        color: #1a1a1a;
+      }
+      .content em {
+        font-style: italic;
+      }
+      .content del {
+        text-decoration: line-through;
+        color: #999;
+      }
+      .content img {
+        max-width: 100%;
+        border-radius: 4px;
+        margin: 8px 0;
+      }
+      /* ASCII диаграммы и схемы */
+      .content pre.ascii-diagram {
+        background-color: #1e1e1e;
+        color: #d4d4d4;
+        padding: 16px 20px;
+        border-radius: 8px;
+        font-family: 'Consolas', 'Monaco', 'Courier New', 'Lucida Console', monospace;
+        font-size: 13px;
+        line-height: 1.3;
+        overflow-x: auto;
+        white-space: pre;
+        margin: 16px 0;
+        border: 1px solid #333;
+      }
+      .content pre.ascii-diagram code {
+        background: none;
+        padding: 0;
+        font-family: inherit;
+        font-size: inherit;
+        color: inherit;
+      }
+      /* Цветовая схема для ASCII диаграмм */
+      .ascii-box-char {
+        color: #569cd6;
+      }
+      .ascii-arrow-char {
+        color: #4ec9b0;
+      }
+      .ascii-text {
+        color: #ce9178;
+      }
+      /* Таблицы */
+      .content table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 16px 0;
+        font-size: 14px;
+        overflow-x: auto;
+        display: block;
+      }
+      .content table th,
+      .content table td {
+        border: 1px solid #ddd;
+        padding: 10px 12px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .content table th {
+        background-color: #f6f8fa;
+        font-weight: 600;
+        color: #1a1a1a;
+      }
+      .content table tr:nth-child(even) {
+        background-color: #f9f9f9;
+      }
+      .content table tr:hover {
+        background-color: #f0f7ff;
+      }
+      .content table code {
+        background-color: rgba(27,31,35,0.05);
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-size: 0.9em;
+      }
+      /* Панель управления (устаревшие стили удалены) */
+      /* Модальное окно */
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.35);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+      }
+      .modal.show {
+        display: flex;
+      }
+      .modal-content {
+        background: #fff;
+        padding: 18px 20px;
+        border-radius: 10px;
+        min-width: 300px;
+        max-width: 520px;
+        box-shadow: 0 10px 24px rgba(0,0,0,0.2);
+      }
+      .modal-content h3 {
+        margin: 0 0 10px 0;
+        font-size: 16px;
+      }
+      .modal-content p {
+        margin: 0 0 12px 0;
+        font-size: 14px;
+        color: #444;
+      }
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .modal-actions button {
+        background-color: #2196f3;
+        color: #fff;
+        border: none;
+        padding: 8px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      /* Кнопка вверх */
+      .scroll-top {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        background-color: #2196f3;
+        color: #fff;
+        border: none;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 18px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 1001;
+      }
+      .scroll-top.show {
+        display: flex;
+      }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <!-- Языки для подсветки -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-docker.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-powershell.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-csharp.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-go.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-rust.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-cpp.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-ruby.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-php.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+      // Функция для получения сообщений из структуры данных (fragments)
+      function getConversationMessages(conversation) {
+          var messages = [];
+          var mapping = conversation.mapping;
+          
+          function traverseTree(nodeId) {
+              var node = mapping[nodeId];
+              if (!node) return;
+              
+              if (node.message && node.message.fragments) {
+                  for (var i = 0; i < node.message.fragments.length; i++) {
+                      var fragment = node.message.fragments[i];
+                      var author = fragment.type === "REQUEST" ? "user" : "ChatGPT";
+                      if (fragment.content && fragment.content.length > 0) {
+                          messages.push({
+                              author: author,
+                              inserted_at: node.message.inserted_at || null,
+                              parts: [{ text: fragment.content }]
+                          });
+                      }
+                  }
+              }
+              
+              if (node.children) {
+                  for (var j = 0; j < node.children.length; j++) {
+                      traverseTree(node.children[j]);
+                  }
+              }
+          }
+          
+          traverseTree("root");
+          return messages;
+      }
+
+      function formatDate(isoString) {
+          if (!isoString) return '';
+          var d = new Date(isoString);
+          if (isNaN(d.getTime())) return isoString;
+          var dd = String(d.getDate()).padStart(2, '0');
+          var mm = String(d.getMonth() + 1).padStart(2, '0');
+          var yyyy = d.getFullYear();
+          var hh = String(d.getHours()).padStart(2, '0');
+          var min = String(d.getMinutes()).padStart(2, '0');
+          return dd + '.' + mm + '.' + yyyy + ' ' + hh + ':' + min;
+      }
+
+      // Функция для экранирования HTML
+      function escapeHtml(text) {
+          var div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+      }
+
+      // Маппинг языков для Prism
+      var languageMap = {
+          'py': 'python',
+          'js': 'javascript',
+          'ts': 'typescript',
+          'sh': 'bash',
+          'shell': 'bash',
+          'zsh': 'bash',
+          'yml': 'yaml',
+          'dockerfile': 'docker',
+          'cs': 'csharp',
+          'c++': 'cpp',
+          'html': 'markup',
+          'xml': 'markup',
+          'ps1': 'powershell',
+          'rb': 'ruby'
+      };
+
+      // Функция для проверки, является ли строка разделителем таблицы
+      function isTableSeparator(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          // Разделитель должен содержать | и состоять из -, :, |, пробелов
+          return trimmed.indexOf('|') !== -1 && 
+                 trimmed.match(/^[\s|:\-]+$/) !== null &&
+                 trimmed.match(/-{2,}/) !== null;
+      }
+
+      // Функция для парсинга ячеек строки таблицы
+      function parseTableRow(line) {
+          var cells = line.split('|').map(function(cell) { return cell.trim(); });
+          // Убираем пустые ячейки в начале и конце (от | в начале/конце строки)
+          if (cells.length > 0 && cells[0] === '') cells.shift();
+          if (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
+          return cells;
+      }
+
+      // Функция для проверки, похожа ли строка на строку таблицы
+      function looksLikeTableRow(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          // Строка таблицы содержит | и имеет контент
+          return trimmed.indexOf('|') !== -1 && trimmed.length > 1;
+      }
+
+      // Функция для парсинга таблиц markdown
+      function parseMarkdownTables(text) {
+          var lines = text.split('\n');
+          var result = [];
+          var i = 0;
+          
+          while (i < lines.length) {
+              var line = lines[i];
+              
+              // Проверяем, является ли это началом таблицы
+              // Таблица: строка с |, за которой следует разделитель
+              if (looksLikeTableRow(line) && 
+                  i + 1 < lines.length && 
+                  isTableSeparator(lines[i + 1])) {
+                  
+                  // Это таблица, начинаем парсинг
+                  var headerLine = line;
+                  var separatorLine = lines[i + 1];
+                  
+                  // Парсим заголовок
+                  var headers = parseTableRow(headerLine);
+                  
+                  // Пропускаем заголовок и разделитель
+                  i += 2;
+                  
+                  // Собираем строки данных
+                  var dataRows = [];
+                  while (i < lines.length && looksLikeTableRow(lines[i]) && !isTableSeparator(lines[i])) {
+                      dataRows.push(parseTableRow(lines[i]));
+                      i++;
+                  }
+                  
+                  // Генерируем HTML таблицу
+                  var tableHtml = '<table><thead><tr>';
+                  for (var h = 0; h < headers.length; h++) {
+                      tableHtml += '<th>' + headers[h] + '<\/th>';
+                  }
+                  tableHtml += '<\/tr><\/thead><tbody>';
+                  
+                  for (var r = 0; r < dataRows.length; r++) {
+                      tableHtml += '<tr>';
+                      for (var c = 0; c < dataRows[r].length; c++) {
+                          tableHtml += '<td>' + dataRows[r][c] + '<\/td>';
+                      }
+                      // Если в строке меньше ячеек чем заголовков, добавляем пустые
+                      for (var e = dataRows[r].length; e < headers.length; e++) {
+                          tableHtml += '<td><\/td>';
+                      }
+                      tableHtml += '<\/tr>';
+                  }
+                  tableHtml += '<\/tbody><\/table>';
+                  
+                  result.push(tableHtml);
+              } else {
+                  result.push(line);
+                  i++;
+              }
+          }
+          
+          return result.join('\n');
+      }
+
+      // Функция для преобразования markdown текста в HTML (без извлечения диаграмм)
+      function parseMarkdownText(text) {
+          // Сначала экранируем HTML в исходном тексте, но сохраняем markdown символы
+          // Заменяем < > на безопасные версии там, где это не markdown
+          text = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          
+          // Парсим таблицы до остальной обработки
+          text = parseMarkdownTables(text);
+          
+          // Заголовки (от h6 до h1, порядок важен)
+          text = text.replace(/^###### (.+)$/gm, '<h6>$1<\/h6>');
+          text = text.replace(/^##### (.+)$/gm, '<h5>$1<\/h5>');
+          text = text.replace(/^#### (.+)$/gm, '<h4>$1<\/h4>');
+          text = text.replace(/^### (.+)$/gm, '<h3>$1<\/h3>');
+          text = text.replace(/^## (.+)$/gm, '<h2>$1<\/h2>');
+          text = text.replace(/^# (.+)$/gm, '<h1>$1<\/h1>');
+          
+          // Горизонтальная линия
+          text = text.replace(/^(-{3,}|\*{3,}|_{3,})$/gm, '<hr>');
+          
+          // Жирный текст **text** или __text__ (обрабатываем первым)
+          text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1<\/strong>');
+          text = text.replace(/__([^_]+)__/g, '<strong>$1<\/strong>');
+          
+          // Курсив *text* или _text_ (после жирного)
+          text = text.replace(/\*([^*\n]+)\*/g, '<em>$1<\/em>');
+          text = text.replace(/(^|[^a-zA-Z0-9])_([^_\n]+)_([^a-zA-Z0-9]|$)/g, '$1<em>$2<\/em>$3');
+          
+          // Зачеркнутый текст ~~text~~
+          text = text.replace(/~~([^~]+)~~/g, '<del>$1<\/del>');
+          
+          // Ссылки [text](url)
+          text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1<\/a>');
+          
+          // Изображения ![alt](url)
+          text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:100%;">');
+          
+          // Блоки цитат &gt; text (поскольку > уже экранирован)
+          text = text.replace(/^&gt; (.+)$/gm, '<blockquote>$1<\/blockquote>');
+          // Объединяем последовательные blockquote
+          text = text.replace(/<\/blockquote>\n<blockquote>/g, '\n');
+          
+          // Обработка списков
+          var lines = text.split('\n');
+          var result = [];
+          var inUnorderedList = false;
+          var inOrderedList = false;
+          
+          for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              var unorderedMatch = line.match(/^[-*+] (.+)$/);
+              var orderedMatch = line.match(/^\d+\. (.+)$/);
+              
+              if (unorderedMatch) {
+                  if (inOrderedList) {
+                      result.push('<\/ol>');
+                      inOrderedList = false;
+                  }
+                  if (!inUnorderedList) {
+                      result.push('<ul>');
+                      inUnorderedList = true;
+                  }
+                  result.push('<li>' + unorderedMatch[1] + '<\/li>');
+              } else if (orderedMatch) {
+                  if (inUnorderedList) {
+                      result.push('<\/ul>');
+                      inUnorderedList = false;
+                  }
+                  if (!inOrderedList) {
+                      result.push('<ol>');
+                      inOrderedList = true;
+                  }
+                  result.push('<li>' + orderedMatch[1] + '<\/li>');
+              } else {
+                  if (inUnorderedList) {
+                      result.push('<\/ul>');
+                      inUnorderedList = false;
+                  }
+                  if (inOrderedList) {
+                      result.push('<\/ol>');
+                      inOrderedList = false;
+                  }
+                  result.push(line);
+              }
+          }
+          
+          // Закрываем открытые списки в конце
+          if (inUnorderedList) result.push('<\/ul>');
+          if (inOrderedList) result.push('<\/ol>');
+          
+          text = result.join('\n');
+          
+          // Обрабатываем переносы строк
+          // Двойные переносы = новый параграф, одиночные = <br>
+          text = text.replace(/\n\n+/g, '<\/p><p>');
+          text = text.replace(/\n/g, '<br>');
+          
+          // Убираем <br> после/перед блочными элементами
+          text = text.replace(/<br>(<\/?(?:ul|ol|li|blockquote|h[1-6]|hr|p|table|thead|tbody|tr|th|td)>)/g, '$1');
+          text = text.replace(/(<\/?(?:ul|ol|li|blockquote|h[1-6]|hr|p|table|thead|tbody|tr|th|td)>)<br>/g, '$1');
+          
+          // Оборачиваем в параграфы если нужно
+          if (!text.match(/^<(h[1-6]|ul|ol|blockquote|hr|p|table)/)) {
+              text = '<p>' + text + '<\/p>';
+          }
+          
+          // Убираем пустые параграфы
+          text = text.replace(/<p>\s*<\/p>/g, '');
+          text = text.replace(/<p><br><\/p>/g, '');
+          text = text.replace(/<\/p><p>/g, '<\/p>\n<p>');
+          
+          return text;
+      }
+
+      // Языки/типы для ASCII диаграмм
+      var asciiDiagramTypes = ['dot', 'ascii', 'diagram', 'graph', 'flowchart', 'chart', 'tree', 'box', 'art', 'scheme', 'mermaid', 'plantuml'];
+      
+      // Символы, характерные для ASCII диаграмм
+      var boxDrawingChars = /[─│┌┐└┘├┤┬┴┼╔╗╚╝╠╣╦╩╬═║▀▄█▌▐░▒▓■□▪▫●○◆◇★☆▲△▼▽◀◁▶▷←→↑↓↔↕⇐⇒⇑⇓⇔⟵⟶⟷┃┏┓┗┛┣┫┳┻╋]/;
+      
+      // Функция для определения, является ли код ASCII диаграммой
+      function isAsciiDiagram(code, lang) {
+          // Проверяем по типу языка
+          if (asciiDiagramTypes.indexOf(lang) !== -1) {
+              return true;
+          }
+          
+          // Проверяем по содержимому - если много символов рисования
+          var boxCharsCount = 0;
+          for (var i = 0; i < code.length; i++) {
+              if (boxDrawingChars.test(code[i])) {
+                  boxCharsCount++;
+              }
+          }
+          // Если более 5% символов - символы рисования, это диаграмма
+          return boxCharsCount > code.length * 0.05 && boxCharsCount >= 10;
+      }
+      
+      // Функция для подсветки ASCII диаграммы
+      function highlightAsciiDiagram(code) {
+          var result = escapeHtml(code);
+          
+          // Подсвечиваем символы рамок (синий)
+          result = result.replace(/([─│┌┐└┘├┤┬┴┼╔╗╚╝╠╣╦╩╬═║┃┏┓┗┛┣┫┳┻╋])/g, '<span class="ascii-box-char">$1<\/span>');
+          
+          // Подсвечиваем стрелки (бирюзовый)
+          result = result.replace(/([▀▄█▌▐░▒▓■□▪▫●○◆◇★☆▲△▼▽◀◁▶▷←→↑↓↔↕⇐⇒⇑⇓⇔⟵⟶⟷])/g, '<span class="ascii-arrow-char">$1<\/span>');
+          
+          return result;
+      }
+
+      // Проверка, является ли строка частью ASCII диаграммы
+      function isDiagramLine(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          if (trimmed.length === 0) return false;
+          
+          // Считаем символы рамок
+          var boxCharCount = 0;
+          for (var j = 0; j < line.length; j++) {
+              if (boxDrawingChars.test(line[j])) boxCharCount++;
+          }
+          
+          // Строка является частью диаграммы если:
+          // 1. Содержит 3+ символов рамки
+          // 2. Начинается или заканчивается символом рамки (строки внутри рамки: │ text │)
+          // 3. Содержит стрелки или линии (▼ ▲ → ← │ ═)
+          var startsWithBox = boxDrawingChars.test(trimmed[0]);
+          var endsWithBox = boxDrawingChars.test(trimmed[trimmed.length - 1]);
+          var hasArrowsOrLines = /[▼▲►◄→←↓↑═╔╗╚╝║│]/.test(line);
+          
+          return boxCharCount >= 3 || 
+                 (startsWithBox && endsWithBox) || 
+                 (boxCharCount >= 1 && hasArrowsOrLines);
+      }
+
+      // Функция для извлечения ASCII диаграмм из обычного текста
+      function extractAsciiDiagrams(text) {
+          var lines = text.split('\n');
+          var result = [];
+          var diagramLines = [];
+          var inDiagram = false;
+          
+          for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              var isBoxLine = isDiagramLine(line);
+              
+              if (isBoxLine) {
+                  if (!inDiagram) {
+                      inDiagram = true;
+                  }
+                  diagramLines.push(line);
+              } else if (inDiagram) {
+                  // Проверяем, нужно ли продолжать диаграмму
+                  // Смотрим вперед - если скоро будет еще рамка, включаем эту строку
+                  var hasMoreBoxLinesAhead = false;
+                  for (var k = i + 1; k < Math.min(i + 5, lines.length); k++) {
+                      if (isDiagramLine(lines[k])) {
+                          hasMoreBoxLinesAhead = true;
+                          break;
+                      }
+                  }
+                  
+                  // Включаем пустые строки и короткий текст между частями диаграммы
+                  if (hasMoreBoxLinesAhead && (line.trim() === '' || line.trim().length < 100)) {
+                      diagramLines.push(line);
+                  } else {
+                      // Заканчиваем диаграмму
+                      if (diagramLines.length >= 2) {
+                          result.push({type: 'diagram', content: diagramLines.join('\n')});
+                      } else {
+                          for (var n = 0; n < diagramLines.length; n++) {
+                              result.push({type: 'text', content: diagramLines[n]});
+                          }
+                      }
+                      diagramLines = [];
+                      inDiagram = false;
+                      result.push({type: 'text', content: line});
+                  }
+              } else {
+                  result.push({type: 'text', content: line});
+              }
+          }
+          
+          // Обрабатываем оставшуюся диаграмму
+          if (diagramLines.length >= 2) {
+              result.push({type: 'diagram', content: diagramLines.join('\n')});
+          } else {
+              for (var p = 0; p < diagramLines.length; p++) {
+                  result.push({type: 'text', content: diagramLines[p]});
+              }
+          }
+          
+          return result;
+      }
+
+      // Проверка, является ли строка частью Python кода
+      function isPythonLine(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          if (trimmed === '') return false;
+          
+          // Простые проверки без сложных регулярок
+          // Shebang
+          if (trimmed.indexOf('#!/') === 0 && trimmed.indexOf('python') !== -1) return true;
+          // Coding
+          if (trimmed.indexOf('coding') !== -1 && trimmed.indexOf('#') === 0) return true;
+          
+          // Python паттерны
+          var pythonPatterns = [
+              /^\s*(def|class)\s+\w+/,                    // Функции и классы
+              /^\s*(import|from)\s+\w+/,                  // Импорты
+              /^\s*(if|elif|else|for|while|try|except|finally|with)\b.*:/,  // Управляющие конструкции
+              /^\s*(return|yield|raise|pass|break|continue)\b/,  // Ключевые слова
+              /^\s*@\w+/,                                 // Декораторы
+              /^\s*(print|len|range|open|type)\s*\(/,    // Встроенные функции
+              /^\s*(logging|os|sys|json|time|shutil)\./,  // Стандартные модули
+              /\.(append|format|join|split|strip)\s*\(/, // Методы
+              /^\s*(True|False|None)\s*$/,                // Boolean/None
+              /__\w+__/,                                  // Dunder methods
+              /\bself\./,                                 // self.
+          ];
+          
+          for (var i = 0; i < pythonPatterns.length; i++) {
+              if (pythonPatterns[i].test(trimmed)) return true;
+          }
+          
+          return false;
+      }
+
+      // Функция для извлечения Python кода из текста
+      function extractPythonCode(text) {
+          var lines = text.split('\n');
+          var result = [];
+          var codeLines = [];
+          var inCode = false;
+          var codeConfidence = 0;
+          
+          for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              var trimmed = line.trim();
+              var isPython = isPythonLine(line);
+              
+              // Проверяем, начинается ли Python код
+              if (!inCode && isPython) {
+                  inCode = true;
+                  codeLines = [line];
+                  codeConfidence = 1;
+                  continue;
+              }
+              
+              if (inCode) {
+                  var isEmpty = trimmed === '';
+                  
+                  // Строка с отступом (продолжение блока) или Python конструкция
+                  var hasIndent = line.match(/^\s{2,}/) && trimmed.length > 0;
+                  
+                  if (isPython || hasIndent) {
+                      codeLines.push(line);
+                      if (isPython) codeConfidence++;
+                  } else if (isEmpty) {
+                      // Пустые строки - смотрим вперед
+                      var hasMorePythonAhead = false;
+                      for (var k = i + 1; k < Math.min(i + 4, lines.length); k++) {
+                          if (isPythonLine(lines[k]) || (lines[k].match(/^\s{2,}/) && lines[k].trim().length > 0)) {
+                              hasMorePythonAhead = true;
+                              break;
+                          }
+                      }
+                      if (hasMorePythonAhead) {
+                          codeLines.push(line);
+                      } else {
+                          // Конец кода
+                          if (codeConfidence >= 2 && codeLines.length >= 2) {
+                              result.push({type: 'python', content: codeLines.join('\n')});
+                          } else {
+                              for (var m = 0; m < codeLines.length; m++) {
+                                  result.push({type: 'text', content: codeLines[m]});
+                              }
+                          }
+                          codeLines = [];
+                          inCode = false;
+                          codeConfidence = 0;
+                          result.push({type: 'text', content: line});
+                      }
+                  } else {
+                      // Не Python строка
+                      var hasMorePythonAhead2 = false;
+                      for (var n = i + 1; n < Math.min(i + 3, lines.length); n++) {
+                          if (isPythonLine(lines[n])) {
+                              hasMorePythonAhead2 = true;
+                              break;
+                          }
+                      }
+                      if (hasMorePythonAhead2 && codeConfidence >= 2) {
+                          codeLines.push(line);
+                      } else {
+                          // Конец кода
+                          if (codeConfidence >= 2 && codeLines.length >= 2) {
+                              result.push({type: 'python', content: codeLines.join('\n')});
+                          } else {
+                              for (var p = 0; p < codeLines.length; p++) {
+                                  result.push({type: 'text', content: codeLines[p]});
+                              }
+                          }
+                          codeLines = [];
+                          inCode = false;
+                          codeConfidence = 0;
+                          result.push({type: 'text', content: line});
+                      }
+                  }
+              } else {
+                  result.push({type: 'text', content: line});
+              }
+          }
+          
+          // Обрабатываем оставшийся код
+          if (codeLines.length > 0) {
+              if (codeConfidence >= 2 && codeLines.length >= 2) {
+                  result.push({type: 'python', content: codeLines.join('\n')});
+              } else {
+                  for (var q = 0; q < codeLines.length; q++) {
+                      result.push({type: 'text', content: codeLines[q]});
+                  }
+              }
+          }
+          
+          return result;
+      }
+
+      // Проверка, является ли строка частью YAML
+      function isYamlLine(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          if (trimmed === '') return false;
+
+          // Маркер "yaml" (отдельной строкой)
+          if (trimmed.toLowerCase() === 'yaml') return true;
+
+          // YAML ключ: значение (ключ без пробелов)
+          if (/^\s*[\w-]+\s*:\s*.*$/.test(line)) return true;
+
+          // YAML список
+          if (/^\s*-\s+.+$/.test(line)) return true;
+
+          // YAML вложенные ключи (с отступом)
+          if (/^\s{2,}[\w-]+\s*:\s*.*$/.test(line)) return true;
+
+          return false;
+      }
+
+      // Функция для извлечения YAML из текста
+      function extractYamlBlocks(text) {
+          var lines = text.split('\n');
+          var result = [];
+          var yamlLines = [];
+          var inYaml = false;
+          var yamlConfidence = 0;
+          var startedByMarker = false;
+
+          for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              var trimmed = line.trim();
+
+              // Начало YAML по маркеру
+              if (trimmed.toLowerCase() === 'yaml' && !inYaml) {
+                  inYaml = true;
+                  startedByMarker = true;
+                  yamlLines = [];
+                  yamlConfidence = 2;
+                  continue;
+              }
+
+              var isYaml = isYamlLine(line);
+              var isEmpty = trimmed === '';
+
+              if (!inYaml && isYaml) {
+                  inYaml = true;
+                  startedByMarker = false;
+                  yamlLines = [line];
+                  yamlConfidence = 1;
+                  continue;
+              }
+
+              if (inYaml) {
+                  if (isYaml) {
+                      yamlLines.push(line);
+                      yamlConfidence++;
+                  } else if (isEmpty) {
+                      // Пустые строки внутри YAML, смотрим вперед
+                      var hasMoreYamlAhead = false;
+                      for (var k = i + 1; k < Math.min(i + 4, lines.length); k++) {
+                          if (isYamlLine(lines[k])) {
+                              hasMoreYamlAhead = true;
+                              break;
+                          }
+                      }
+                      if (hasMoreYamlAhead) {
+                          yamlLines.push(line);
+                      } else {
+                          // Конец YAML
+                          if ((yamlConfidence >= 2 && yamlLines.length >= 2) || startedByMarker) {
+                              result.push({type: 'yaml', content: yamlLines.join('\n')});
+                          } else {
+                              for (var m = 0; m < yamlLines.length; m++) {
+                                  result.push({type: 'text', content: yamlLines[m]});
+                              }
+                          }
+                          yamlLines = [];
+                          inYaml = false;
+                          yamlConfidence = 0;
+                          startedByMarker = false;
+                          result.push({type: 'text', content: line});
+                      }
+                  } else {
+                      // Не YAML строка
+                      var hasMoreYamlAhead2 = false;
+                      for (var n = i + 1; n < Math.min(i + 3, lines.length); n++) {
+                          if (isYamlLine(lines[n])) {
+                              hasMoreYamlAhead2 = true;
+                              break;
+                          }
+                      }
+                      if (hasMoreYamlAhead2 && yamlConfidence >= 2) {
+                          yamlLines.push(line);
+                      } else {
+                          // Конец YAML
+                          if ((yamlConfidence >= 2 && yamlLines.length >= 2) || startedByMarker) {
+                              result.push({type: 'yaml', content: yamlLines.join('\n')});
+                          } else {
+                              for (var p = 0; p < yamlLines.length; p++) {
+                                  result.push({type: 'text', content: yamlLines[p]});
+                              }
+                          }
+                          yamlLines = [];
+                          inYaml = false;
+                          yamlConfidence = 0;
+                          startedByMarker = false;
+                          result.push({type: 'text', content: line});
+                      }
+                  }
+              } else {
+                  result.push({type: 'text', content: line});
+              }
+          }
+
+          // Обрабатываем оставшийся YAML
+          if (yamlLines.length > 0) {
+              if ((yamlConfidence >= 2 && yamlLines.length >= 2) || startedByMarker) {
+                  result.push({type: 'yaml', content: yamlLines.join('\n')});
+              } else {
+                  for (var q = 0; q < yamlLines.length; q++) {
+                      result.push({type: 'text', content: yamlLines[q]});
+                  }
+              }
+          }
+
+          return result;
+      }
+
+      // Проверка, является ли строка частью PowerShell
+      function isPowerShellLine(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          if (trimmed === '') return false;
+
+          // Маркер "powershell" / "ps1" отдельной строкой
+          if (trimmed.toLowerCase() === 'powershell' || trimmed.toLowerCase() === 'ps1') return true;
+
+          // PowerShell паттерны
+          var psPatterns = [
+              /^\s*\$[A-Za-z_]\w*/,                          // переменные $var
+              /^\s*param\s*\(/i,                             // param(
+              /^\s*function\s+\w+/i,                         // function Foo
+              /^\s*(if|elseif|else|foreach|for|while|switch|try|catch|finally)\b/i,
+              /^\s*(Get|Set|New|Remove|Add|Clear|Enable|Disable|Start|Stop|Restart|Test|Invoke|Write|Read|Out|Select|Where|ForEach|Sort|Measure|Format)-\w+/i,
+              /\b-([A-Za-z]+)\b/,                            // параметры -Name
+              /\b-eq\b|\b-ne\b|\b-gt\b|\b-lt\b|\b-ge\b|\b-le\b/i,
+              /\b-contains\b|\b-notcontains\b|\b-like\b|\b-notlike\b|\b-match\b|\b-notmatch\b/i,
+              /\|\s*Out-|\|\s*Select-|\|\s*Where-|\|\s*ForEach-/i
+          ];
+
+          for (var i = 0; i < psPatterns.length; i++) {
+              if (psPatterns[i].test(trimmed)) return true;
+          }
+
+          return false;
+      }
+
+      // Функция для извлечения PowerShell из текста
+      function extractPowerShellBlocks(text) {
+          var lines = text.split('\n');
+          var result = [];
+          var psLines = [];
+          var inPs = false;
+          var psConfidence = 0;
+          var startedByMarker = false;
+
+          for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              var trimmed = line.trim();
+
+              if (!inPs && (trimmed.toLowerCase() === 'powershell' || trimmed.toLowerCase() === 'ps1')) {
+                  inPs = true;
+                  startedByMarker = true;
+                  psLines = [];
+                  psConfidence = 2;
+                  continue;
+              }
+
+              var isPs = isPowerShellLine(line);
+              var isEmpty = trimmed === '';
+
+              if (!inPs && isPs) {
+                  inPs = true;
+                  startedByMarker = false;
+                  psLines = [line];
+                  psConfidence = 1;
+                  continue;
+              }
+
+              if (inPs) {
+                  if (isPs) {
+                      psLines.push(line);
+                      psConfidence++;
+                  } else if (isEmpty) {
+                      var hasMorePsAhead = false;
+                      for (var k = i + 1; k < Math.min(i + 4, lines.length); k++) {
+                          if (isPowerShellLine(lines[k])) {
+                              hasMorePsAhead = true;
+                              break;
+                          }
+                      }
+                      if (hasMorePsAhead) {
+                          psLines.push(line);
+                      } else {
+                          if ((psConfidence >= 2 && psLines.length >= 2) || startedByMarker) {
+                              result.push({type: 'powershell', content: psLines.join('\n')});
+                          } else {
+                              for (var m = 0; m < psLines.length; m++) {
+                                  result.push({type: 'text', content: psLines[m]});
+                              }
+                          }
+                          psLines = [];
+                          inPs = false;
+                          psConfidence = 0;
+                          startedByMarker = false;
+                          result.push({type: 'text', content: line});
+                      }
+                  } else {
+                      var hasMorePsAhead2 = false;
+                      for (var n = i + 1; n < Math.min(i + 3, lines.length); n++) {
+                          if (isPowerShellLine(lines[n])) {
+                              hasMorePsAhead2 = true;
+                              break;
+                          }
+                      }
+                      if (hasMorePsAhead2 && psConfidence >= 2) {
+                          psLines.push(line);
+                      } else {
+                          if ((psConfidence >= 2 && psLines.length >= 2) || startedByMarker) {
+                              result.push({type: 'powershell', content: psLines.join('\n')});
+                          } else {
+                              for (var p = 0; p < psLines.length; p++) {
+                                  result.push({type: 'text', content: psLines[p]});
+                              }
+                          }
+                          psLines = [];
+                          inPs = false;
+                          psConfidence = 0;
+                          startedByMarker = false;
+                          result.push({type: 'text', content: line});
+                      }
+                  }
+              } else {
+                  result.push({type: 'text', content: line});
+              }
+          }
+
+          if (psLines.length > 0) {
+              if ((psConfidence >= 2 && psLines.length >= 2) || startedByMarker) {
+                  result.push({type: 'powershell', content: psLines.join('\n')});
+              } else {
+                  for (var q = 0; q < psLines.length; q++) {
+                      result.push({type: 'text', content: psLines[q]});
+                  }
+              }
+          }
+
+          return result;
+      }
+
+      // Проверка, является ли строка частью bash скрипта
+      function isBashLine(line) {
+          if (!line) return false;
+          var trimmed = line.trim();
+          
+          // Shebang
+          if (trimmed.match(/^#!.*\b(bash|sh|zsh)\b/)) return true;
+          
+          // Bash конструкции
+          var bashPatterns = [
+              /^\s*#(?!\!).*$/,                           // Комментарии (но не shebang)
+              /^\s*(if|elif|else|fi|then)\s*[\[;]?/,      // if/else/fi
+              /^\s*(for|while|do|done)\s/,                // Циклы
+              /^\s*(case|esac)\s/,                        // case
+              /^\s*\[\[.*\]\]/,                           // [[ условия ]]
+              /^\s*(function\s+\w+|[\w_]+\s*\(\s*\))\s*\{?/, // Функции
+              /\$\{?\w+\}?/,                              // Переменные $VAR или ${VAR}
+              /\$\([^)]+\)/,                              // Подстановка команд $(...)
+              /^\s*(echo|printf|read|exit|return|export|source|local)\s/, // Команды
+              /^\s*(cd|mkdir|rm|cp|mv|chmod|chown|wget|curl|tar|grep|sed|awk)\s/, // Утилиты
+              /^\s*(apt-get|apt|yum|dnf|pacman|systemctl|service)\s/, // Пакетные менеджеры
+              /^\s*\w+=['"][^'"]*['"]$/,                  // Присваивание переменных
+              /^\s*\w+=\$\(/,                             // Присваивание с подстановкой
+              /\|\||&&|;;/,                               // Операторы
+              /^\s*\}\s*$/,                               // Закрывающая скобка функции
+              /^\s*;;\s*$/,                               // Конец case паттерна
+              /^\s*\*\)\s*$/,                             // default в case
+              /^\s*[\w-]+\|[\w-]+\)/,                     // case паттерны
+          ];
+          
+          for (var i = 0; i < bashPatterns.length; i++) {
+              if (bashPatterns[i].test(trimmed)) return true;
+          }
+          
+          return false;
+      }
+
+      // Функция для извлечения bash скриптов из текста
+      function extractBashScripts(text) {
+          var lines = text.split('\n');
+          var result = [];
+          var scriptLines = [];
+          var inScript = false;
+          var scriptConfidence = 0;
+          
+          for (var i = 0; i < lines.length; i++) {
+              var line = lines[i];
+              var trimmed = line.trim();
+              
+              // Начало скрипта - shebang
+              if (trimmed.match(/^#!.*\b(bash|sh|zsh)\b/)) {
+                  if (inScript && scriptLines.length > 0) {
+                      // Сохраняем предыдущий скрипт
+                      if (scriptConfidence >= 3) {
+                          result.push({type: 'bash', content: scriptLines.join('\n')});
+                      } else {
+                          for (var j = 0; j < scriptLines.length; j++) {
+                              result.push({type: 'text', content: scriptLines[j]});
+                          }
+                      }
+                  }
+                  scriptLines = [line];
+                  inScript = true;
+                  scriptConfidence = 5; // Shebang дает высокую уверенность
+                  continue;
+              }
+              
+              if (inScript) {
+                  var isBash = isBashLine(line);
+                  var isEmpty = trimmed === '';
+                  
+                  if (isBash) {
+                      scriptLines.push(line);
+                      scriptConfidence++;
+                  } else if (isEmpty && scriptLines.length > 0) {
+                      // Пустые строки внутри скрипта
+                      // Смотрим вперед - если скоро будет bash строка, включаем
+                      var hasMoreBashAhead = false;
+                      for (var k = i + 1; k < Math.min(i + 5, lines.length); k++) {
+                          if (isBashLine(lines[k])) {
+                              hasMoreBashAhead = true;
+                              break;
+                          }
+                      }
+                      if (hasMoreBashAhead) {
+                          scriptLines.push(line);
+                      } else {
+                          // Конец скрипта
+                          if (scriptConfidence >= 3 && scriptLines.length >= 3) {
+                              result.push({type: 'bash', content: scriptLines.join('\n')});
+                          } else {
+                              for (var m = 0; m < scriptLines.length; m++) {
+                                  result.push({type: 'text', content: scriptLines[m]});
+                              }
+                          }
+                          scriptLines = [];
+                          inScript = false;
+                          scriptConfidence = 0;
+                          result.push({type: 'text', content: line});
+                      }
+                  } else {
+                      // Не bash строка - проверяем, может это часть скрипта
+                      var hasMoreBashAhead2 = false;
+                      for (var n = i + 1; n < Math.min(i + 3, lines.length); n++) {
+                          if (isBashLine(lines[n])) {
+                              hasMoreBashAhead2 = true;
+                              break;
+                          }
+                      }
+                      if (hasMoreBashAhead2 && scriptConfidence >= 3) {
+                          scriptLines.push(line);
+                      } else {
+                          // Конец скрипта
+                          if (scriptConfidence >= 3 && scriptLines.length >= 3) {
+                              result.push({type: 'bash', content: scriptLines.join('\n')});
+                          } else {
+                              for (var p = 0; p < scriptLines.length; p++) {
+                                  result.push({type: 'text', content: scriptLines[p]});
+                              }
+                          }
+                          scriptLines = [];
+                          inScript = false;
+                          scriptConfidence = 0;
+                          result.push({type: 'text', content: line});
+                      }
+                  }
+              } else {
+                  result.push({type: 'text', content: line});
+              }
+          }
+          
+          // Обрабатываем оставшийся скрипт
+          if (scriptLines.length > 0) {
+              if (scriptConfidence >= 3 && scriptLines.length >= 3) {
+                  result.push({type: 'bash', content: scriptLines.join('\n')});
+              } else {
+                  for (var q = 0; q < scriptLines.length; q++) {
+                      result.push({type: 'text', content: scriptLines[q]});
+                  }
+              }
+          }
+          
+          return result;
+      }
+
+      // Функция для обработки текста с извлечением PowerShell, bash и python
+      function processTextWithDiagrams(text) {
+          // Сначала извлекаем PowerShell
+          var psParts = extractPowerShellBlocks(text);
+          var result = '';
+          var textBuffer = [];
+          
+          for (var i = 0; i < psParts.length; i++) {
+              var part = psParts[i];
+              if (part.type === 'text') {
+                  textBuffer.push(part.content);
+              } else if (part.type === 'powershell') {
+                  // Сначала обрабатываем накопленный текст
+                  if (textBuffer.length > 0) {
+                      result += processTextForBash(textBuffer.join('\n'));
+                      textBuffer = [];
+                  }
+                  // Добавляем PowerShell с подсветкой Prism
+                  result += '<pre class="language-powershell"><code class="language-powershell">' + 
+                            escapeHtml(part.content) + '<\/code><\/pre>';
+              }
+          }
+          
+          // Обрабатываем оставшийся текст
+          if (textBuffer.length > 0) {
+              result += processTextForBash(textBuffer.join('\n'));
+          }
+          
+          return result;
+      }
+
+      // Функция для обработки текста с извлечением bash
+      function processTextForBash(text) {
+          var bashParts = extractBashScripts(text);
+          var result = '';
+          var textBuffer = [];
+          
+          for (var i = 0; i < bashParts.length; i++) {
+              var part = bashParts[i];
+              if (part.type === 'text') {
+                  textBuffer.push(part.content);
+              } else if (part.type === 'bash') {
+                  // Сначала обрабатываем накопленный текст
+                  if (textBuffer.length > 0) {
+                      result += processTextForPython(textBuffer.join('\n'));
+                      textBuffer = [];
+                  }
+                  // Добавляем bash скрипт с подсветкой Prism
+                  result += '<pre class="language-bash"><code class="language-bash">' + 
+                            escapeHtml(part.content) + '<\/code><\/pre>';
+              }
+          }
+          
+          // Обрабатываем оставшийся текст
+          if (textBuffer.length > 0) {
+              result += processTextForPython(textBuffer.join('\n'));
+          }
+          
+          return result;
+      }
+
+      // Функция для обработки текста с извлечением Python кода
+      function processTextForPython(text) {
+          var pythonParts = extractPythonCode(text);
+          var result = '';
+          var textBuffer = [];
+          
+          for (var i = 0; i < pythonParts.length; i++) {
+              var part = pythonParts[i];
+              if (part.type === 'text') {
+                  textBuffer.push(part.content);
+              } else if (part.type === 'python') {
+                  // Сначала обрабатываем накопленный текст
+                  if (textBuffer.length > 0) {
+                      result += processTextForYaml(textBuffer.join('\n'));
+                      textBuffer = [];
+                  }
+                  // Добавляем Python код с подсветкой Prism
+                  result += '<pre class="language-python"><code class="language-python">' + 
+                            escapeHtml(part.content) + '<\/code><\/pre>';
+              }
+          }
+          
+          // Обрабатываем оставшийся текст
+          if (textBuffer.length > 0) {
+              result += processTextForYaml(textBuffer.join('\n'));
+          }
+          
+          return result;
+      }
+
+      // Функция для обработки текста с извлечением YAML
+      function processTextForYaml(text) {
+          var yamlParts = extractYamlBlocks(text);
+          var result = '';
+          var textBuffer = [];
+          
+          for (var i = 0; i < yamlParts.length; i++) {
+              var part = yamlParts[i];
+              if (part.type === 'text') {
+                  textBuffer.push(part.content);
+              } else if (part.type === 'yaml') {
+                  // Сначала обрабатываем накопленный текст
+                  if (textBuffer.length > 0) {
+                      result += processTextForDiagrams(textBuffer.join('\n'));
+                      textBuffer = [];
+                  }
+                  // Добавляем YAML с подсветкой Prism
+                  result += '<pre class="language-yaml"><code class="language-yaml">' + 
+                            escapeHtml(part.content) + '<\/code><\/pre>';
+              }
+          }
+          
+          // Обрабатываем оставшийся текст
+          if (textBuffer.length > 0) {
+              result += processTextForDiagrams(textBuffer.join('\n'));
+          }
+          
+          return result;
+      }
+
+      // Функция для обработки текста с извлечением только диаграмм
+      function processTextForDiagrams(text) {
+          var parts = extractAsciiDiagrams(text);
+          var result = '';
+          var textBuffer = [];
+          
+          for (var i = 0; i < parts.length; i++) {
+              var part = parts[i];
+              if (part.type === 'text') {
+                  textBuffer.push(part.content);
+              } else if (part.type === 'diagram') {
+                  // Сначала обрабатываем накопленный текст
+                  if (textBuffer.length > 0) {
+                      result += parseMarkdownText(textBuffer.join('\n'));
+                      textBuffer = [];
+                  }
+                  // Добавляем диаграмму
+                  result += '<pre class="ascii-diagram"><code>' + 
+                            highlightAsciiDiagram(part.content) + '<\/code><\/pre>';
+              }
+          }
+          
+          // Обрабатываем оставшийся текст
+          if (textBuffer.length > 0) {
+              result += parseMarkdownText(textBuffer.join('\n'));
+          }
+          
+          return result;
+      }
+
+      // Главная функция parseMarkdown - теперь с поддержкой ASCII диаграмм в тексте
+      function parseMarkdown(text) {
+          return processTextWithDiagrams(text);
+      }
+
+      // Функция для парсинга markdown-подобного текста с блоками кода
+      function parseContent(text) {
+          // Регулярка для блоков кода ```язык\nкод\n```
+          var codeBlockRegex = /```(\w*)\n([\s\S]*?)```/g;
+          
+          var result = '';
+          var lastIndex = 0;
+          var match;
+          
+          while ((match = codeBlockRegex.exec(text)) !== null) {
+              // Текст до блока кода
+              if (match.index > lastIndex) {
+                  var textBefore = text.substring(lastIndex, match.index);
+                  // Применяем markdown парсинг к тексту между блоками кода
+                  result += parseMarkdown(textBefore);
+              }
+              
+              var lang = match[1].toLowerCase() || 'plaintext';
+              var code = match[2];
+              
+              // Проверяем, является ли это ASCII диаграммой
+              if (isAsciiDiagram(code, lang)) {
+                  // ASCII диаграмма - специальная обработка
+                  result += '<pre class="ascii-diagram"><code>' + 
+                            highlightAsciiDiagram(code) + '<\/code><\/pre>';
+              } else {
+                  // Маппинг языка
+                  if (languageMap[lang]) {
+                      lang = languageMap[lang];
+                  }
+                  
+                  // Блок кода с подсветкой
+                  result += '<pre class="language-' + lang + '"><code class="language-' + lang + '">' + 
+                            escapeHtml(code) + '<\/code><\/pre>';
+              }
+              
+              lastIndex = match.index + match[0].length;
+          }
+          
+          // Оставшийся текст после последнего блока кода
+          if (lastIndex < text.length) {
+              var remaining = text.substring(lastIndex);
+              result += parseMarkdown(remaining);
+          }
+          
+          // Если нет блоков кода, просто применяем markdown парсинг
+          if (result === '') {
+              result = parseMarkdown(text);
+          }
+          
+          // Обработка inline кода `код`
+          result = result.replace(/`([^`]+)`/g, '<code>$1<\/code>');
+          
+          // Убираем пустые параграфы
+          result = result.replace(/<p><\/p>/g, '');
+          
+          return result;
+      }
+
+      // Состояние чанков
+      var allConversations = [];
+      var currentChunkIndex = 0;
+      var isLoading = false;
+      var statusLabel = null;
+      var openFolderButton = null;
+      var chunksPicker = null;
+      var openFilesButton = null;
+      var chunksPickerFiles = null;
+      var downloadChunkButton = null;
+      var downloadAllZipButton = null;
+      var isZipping = false;
+      var exportToggle = null;
+      var exportMenu = null;
+      var fileChunks = null;
+      var displayedChunks = [];
+      var totalChunks = 0;
+      var sidebarList = null;
+      var sidebarSearch = null;
+      var sidebarStatus = null;
+      var sidebarProgress = null;
+      var sidebarProgressFill = null;
+      var sidebarProgressText = null;
+      var chunkMeta = [];
+      var sidebarBuildToken = 0;
+      var modalEl = null;
+      var modalTitleEl = null;
+      var modalTextEl = null;
+      var chunksDir = 'chanks';
+
+      function pad3(num) {
+          var s = String(num);
+          while (s.length < 3) s = '0' + s;
+          return s;
+      }
+
+      function setStatus(text) {
+          if (statusLabel) statusLabel.textContent = text;
+      }
+      
+      function normalizeChunksDir(value) {
+          if (!value) return 'chanks';
+          var v = value.trim();
+          if (v === '') return 'chanks';
+          // Убираем завершающий /
+          if (v.endsWith('/')) v = v.slice(0, -1);
+          return v;
+      }
+
+      function shortenTitle(text, maxLen) {
+          if (!text) return 'Без названия';
+          if (text.length <= maxLen) return text;
+          return text.slice(0, maxLen - 1) + '…';
+      }
+
+      function formatDateParts(isoString) {
+          if (!isoString) return { display: '', group: 'Без даты' };
+          var d = new Date(isoString);
+          if (isNaN(d.getTime())) return { display: isoString, group: 'Без даты' };
+          var dd = String(d.getDate()).padStart(2, '0');
+          var mm = String(d.getMonth() + 1).padStart(2, '0');
+          var yyyy = d.getFullYear();
+          var hh = String(d.getHours()).padStart(2, '0');
+          var min = String(d.getMinutes()).padStart(2, '0');
+          return { display: dd + '.' + mm + '.' + yyyy + ' ' + hh + ':' + min, group: dd + '.' + mm + '.' + yyyy };
+      }
+
+      function buildSidebarList(items) {
+          if (!sidebarList) return;
+          sidebarList.innerHTML = '';
+          var currentGroup = '';
+          for (var i = 0; i < items.length; i++) {
+              if (items[i].group && items[i].group !== currentGroup) {
+                  currentGroup = items[i].group;
+                  var groupEl = document.createElement('div');
+                  groupEl.className = 'sidebar-group';
+                  groupEl.textContent = currentGroup;
+                  sidebarList.appendChild(groupEl);
+              }
+              var item = document.createElement('div');
+              item.className = 'sidebar-item';
+              item.setAttribute('data-chunk', String(items[i].index));
+              var row = document.createElement('div');
+              row.className = 'sidebar-item-row';
+              var title = document.createElement('div');
+              title.className = 'sidebar-title-text';
+              title.textContent = shortenTitle(items[i].title || 'Без названия', 70);
+              var date = document.createElement('div');
+              date.className = 'sidebar-date';
+              date.textContent = items[i].dateShort || '';
+              row.appendChild(title);
+              row.appendChild(date);
+              item.appendChild(row);
+              item.addEventListener('click', function(e) {
+                  var idx = parseInt(e.currentTarget.getAttribute('data-chunk'), 10);
+                  loadSpecificChunk(idx);
+                  setActiveSidebar(idx);
+              });
+              sidebarList.appendChild(item);
+          }
+      }
+
+      function setActiveSidebar(index) {
+          if (!sidebarList) return;
+          var items = sidebarList.querySelectorAll('.sidebar-item');
+          for (var i = 0; i < items.length; i++) {
+              if (items[i].getAttribute('data-chunk') === String(index)) {
+                  items[i].classList.add('active');
+              } else {
+                  items[i].classList.remove('active');
+              }
+          }
+      }
+
+      function filterSidebar(query) {
+          if (!sidebarList) return;
+          var q = (query || '').toLowerCase();
+          var items = sidebarList.querySelectorAll('.sidebar-item');
+          for (var i = 0; i < items.length; i++) {
+              var text = items[i].textContent.toLowerCase();
+              items[i].style.display = text.indexOf(q) !== -1 ? '' : 'none';
+          }
+          var groups = sidebarList.querySelectorAll('.sidebar-group');
+          if (!q) {
+              for (var g = 0; g < groups.length; g++) {
+                  groups[g].style.display = '';
+              }
+              return;
+          }
+          for (var h = 0; h < groups.length; h++) {
+              groups[h].style.display = 'none';
+          }
+          for (var j = 0; j < items.length; j++) {
+              if (items[j].style.display === 'none') continue;
+              var sibling = items[j].previousElementSibling;
+              while (sibling) {
+                  if (sibling.classList.contains('sidebar-group')) {
+                      sibling.style.display = '';
+                      break;
+                  }
+                  sibling = sibling.previousElementSibling;
+              }
+          }
+      }
+
+      function loadChunkMetaFromFile(file, index) {
+          return new Promise(function(resolve) {
+              var reader = new FileReader();
+              reader.onload = function() {
+                  var parsed = parseChunkContent(reader.result || '');
+                  var title = 'Без названия';
+                  var date = '';
+                  var group = 'Без даты';
+                  var dateShort = '';
+                  if (parsed && Array.isArray(parsed.data) && parsed.data.length > 0) {
+                      title = parsed.data[0].title || title;
+                      var parts = parsed.data[0].inserted_at ? formatDateParts(parsed.data[0].inserted_at) : { display: '', group: 'Без даты' };
+                      date = parts.display || '';
+                      group = parts.group || 'Без даты';
+                      dateShort = parts.display ? parts.display.split(' ')[1] || parts.display : '';
+                  }
+                  resolve({ index: index, title: title, date: date, group: group, dateShort: dateShort });
+              };
+              reader.onerror = function() {
+                  resolve({ index: index, title: 'Без названия', date: '', group: 'Без даты', dateShort: '' });
+              };
+              reader.readAsText(file, 'utf-8');
+          });
+      }
+
+      function loadChunkMetaByIndex(index) {
+          return loadChunkFile(index).then(function(chunk) {
+              var title = 'Без названия';
+              var date = '';
+              var group = 'Без даты';
+              var dateShort = '';
+              if (chunk && chunk.length > 0) {
+                  title = chunk[0].title || title;
+                  var parts = chunk[0].inserted_at ? formatDateParts(chunk[0].inserted_at) : { display: '', group: 'Без даты' };
+                  date = parts.display || '';
+                  group = parts.group || 'Без даты';
+                  dateShort = parts.display ? parts.display.split(' ')[1] || parts.display : '';
+              }
+              return { index: index, title: title, date: date, group: group, dateShort: dateShort };
+          }).catch(function() {
+              return { index: index, title: 'Без названия', date: '', group: 'Без даты', dateShort: '' };
+          });
+      }
+
+      function buildSidebarFromFiles(files) {
+          sidebarBuildToken += 1;
+          var token = sidebarBuildToken;
+          chunkMeta = [];
+          if (sidebarList) sidebarList.innerHTML = '';
+          setProgress(true, 0, 'Загрузка списка...');
+          var seq = Promise.resolve();
+          for (var i = 0; i < files.length; i++) {
+              (function(idx, file) {
+                  seq = seq.then(function() {
+                      return loadChunkMetaFromFile(file, idx + 1).then(function(meta) {
+                          if (token !== sidebarBuildToken) return;
+                          chunkMeta.push(meta);
+                          var pct = ((idx + 1) / files.length) * 100;
+                          setProgress(true, pct, 'Загрузка списка: ' + (idx + 1) + '/' + files.length);
+                      });
+                  });
+              })(i, files[i]);
+          }
+          seq.then(function() {
+              if (token !== sidebarBuildToken) return;
+              chunkMeta.sort(function(a, b) { return a.index - b.index; });
+              buildSidebarList(chunkMeta);
+              setProgress(false, 100);
+              if (sidebarStatus) sidebarStatus.textContent = 'Диалогов: ' + chunkMeta.length;
+          });
+      }
+
+      function buildSidebarFromIndexes(total) {
+          sidebarBuildToken += 1;
+          var token = sidebarBuildToken;
+          chunkMeta = [];
+          if (sidebarList) sidebarList.innerHTML = '';
+          setProgress(true, 0, 'Загрузка списка...');
+          var seq = Promise.resolve();
+          for (var i = 1; i <= total; i++) {
+              (function(idx) {
+                  seq = seq.then(function() {
+                      return loadChunkMetaByIndex(idx).then(function(meta) {
+                          if (token !== sidebarBuildToken) return;
+                          chunkMeta.push(meta);
+                          var pct = (idx / total) * 100;
+                          setProgress(true, pct, 'Загрузка списка: ' + idx + '/' + total);
+                      });
+                  });
+              })(i);
+          }
+          seq.then(function() {
+              if (token !== sidebarBuildToken) return;
+              chunkMeta.sort(function(a, b) { return a.index - b.index; });
+              buildSidebarList(chunkMeta);
+              setProgress(false, 100);
+              if (sidebarStatus) sidebarStatus.textContent = 'Диалогов: ' + chunkMeta.length;
+          });
+      }
+
+      function loadSpecificChunk(index) {
+          if (isLoading) return;
+          isLoading = true;
+          updateButtons();
+          setStatus('Загрузка...');
+
+          loadChunkFile(index).then(function(chunk) {
+              currentChunkIndex = index;
+              allConversations = chunk.slice();
+              displayedChunks = [index];
+              var root = document.getElementById('root');
+              root.innerHTML = '';
+              setEmptyStateVisible(false);
+              renderChunk(chunk, index, 'append');
+              scrollContentToTop();
+              setStatus('Загружено: ' + allConversations.length);
+          }).catch(function() {
+              setStatus('Файлы чанков не найдены');
+          }).finally(function() {
+              isLoading = false;
+              updateButtons();
+          });
+      }
+      function parseChunkContent(text) {
+          // Ожидаем формат: var jsonData = [...];
+          if (!text) return { data: null, error: 'Пустой файл' };
+          // Убираем BOM если есть
+          if (text.charCodeAt(0) === 0xFEFF) {
+              text = text.slice(1);
+          }
+          var prefix = 'var jsonData =';
+          var idx = text.indexOf(prefix);
+          if (idx === -1) {
+              var head = text.slice(0, 120).replace(/\s+/g, ' ');
+              return { data: null, error: 'Не найдено "var jsonData =". Начало файла: ' + head };
+          }
+          var after = text.slice(idx + prefix.length);
+          var start = after.indexOf('[');
+          if (start === -1) return { data: null, error: 'Не найден "[" после jsonData' };
+          var end = after.lastIndexOf(']');
+          if (end === -1 || end <= start) return { data: null, error: 'Не найден конец массива "]"' };
+          var jsonText = after.slice(start, end + 1).trim();
+          try {
+              return { data: JSON.parse(jsonText), error: null };
+          } catch (e) {
+              return { data: null, error: 'Ошибка JSON: ' + e.message };
+          }
+      }
+
+      function loadChunkFromFile(file) {
+          return new Promise(function(resolve, reject) {
+              var reader = new FileReader();
+              reader.onload = function() {
+                  var content = reader.result || '';
+                  var parsed = parseChunkContent(content);
+                  if (parsed && Array.isArray(parsed.data)) {
+                      resolve(parsed.data);
+                  } else {
+                      reject(new Error(parsed && parsed.error ? parsed.error : 'Invalid chunk format'));
+                  }
+              };
+              reader.onerror = function() {
+                  reject(new Error('Failed to read chunk'));
+              };
+              reader.readAsText(file, 'utf-8');
+          });
+      }
+
+      function showModal(title, text) {
+          if (!modalEl) return;
+          if (modalTitleEl) modalTitleEl.textContent = title || 'Сообщение';
+          if (modalTextEl) modalTextEl.textContent = text || '';
+          modalEl.classList.add('show');
+      }
+
+      function hideModal() {
+          if (!modalEl) return;
+          modalEl.classList.remove('show');
+      }
+
+      function buildChunkUrls(index) {
+          var filename = 'data_' + pad3(index) + '.js';
+          var urls = [];
+
+          var isAbsolute = chunksDir.indexOf('file://') === 0 ||
+                           chunksDir.indexOf('http://') === 0 ||
+                           chunksDir.indexOf('https://') === 0;
+
+          if (isAbsolute) {
+              urls.push(chunksDir + '/' + filename);
+          } else {
+              // Относительные варианты
+              urls.push('./' + chunksDir + '/' + filename);
+              urls.push(chunksDir + '/' + filename);
+          }
+
+          // Абсолютный путь из текущего URL
+          try {
+              var absUrl = new URL(chunksDir + '/' + filename, window.location.href).href;
+              urls.push(absUrl);
+          } catch (e) {
+              // ignore
+          }
+
+          // Убираем дубликаты
+          var unique = [];
+          for (var i = 0; i < urls.length; i++) {
+              if (unique.indexOf(urls[i]) === -1) unique.push(urls[i]);
+          }
+          return unique;
+      }
+
+      function loadChunkFromUrl(url) {
+          return new Promise(function(resolve, reject) {
+              var script = document.createElement('script');
+              script.src = url;
+              script.onload = function() {
+                  if (typeof jsonData !== 'undefined' && Array.isArray(jsonData)) {
+                      var chunk = jsonData;
+                      jsonData = undefined;
+                      resolve(chunk);
+                  } else {
+                      resolve([]);
+                  }
+                  script.remove();
+              };
+              script.onerror = function() {
+                  script.remove();
+                  reject(new Error('Chunk not found: ' + url));
+              };
+              document.head.appendChild(script);
+          });
+      }
+
+      function loadChunkFile(index) {
+          if (fileChunks && fileChunks.length >= index) {
+              return loadChunkFromFile(fileChunks[index - 1]);
+          }
+          var urls = buildChunkUrls(index);
+          var lastError = null;
+
+          function tryNext(i) {
+              if (i >= urls.length) {
+                  return Promise.reject(lastError || new Error('Chunk not found'));
+              }
+              return loadChunkFromUrl(urls[i]).catch(function(err) {
+                  lastError = err;
+                  return tryNext(i + 1);
+              });
+          }
+
+          return tryNext(0);
+      }
+
+      function discoverChunks() {
+          var count = 0;
+          var firstChunk = null;
+
+          function tryIndex(i) {
+              return loadChunkFile(i).then(function(chunk) {
+                  if (chunk && chunk.length > 0) {
+                      count += 1;
+                      if (i === 1) {
+                          firstChunk = chunk;
+                      }
+                      return tryIndex(i + 1);
+                  }
+                  return { count: count, firstChunk: firstChunk };
+              }).catch(function() {
+                  return { count: count, firstChunk: firstChunk };
+              });
+          }
+
+          return tryIndex(1);
+      }
+
+      function renderConversation(conversation, root, indexInChunk) {
+          var messages = getConversationMessages(conversation);
+          var div = document.createElement("div");
+          div.className = "conversation" + (indexInChunk % 2 === 1 ? " alt" : "");
+          div.innerHTML = "<h4>" + escapeHtml(conversation.title) + "<\/h4>";
+          var timeline = document.createElement("div");
+          timeline.className = "timeline";
+
+          for (var j = 0; j < messages.length; j++) {
+              var messageDiv = document.createElement("div");
+              var authorClass = messages[j].author === "user" ? "user" : "assistant";
+              messageDiv.className = "message " + authorClass + " bubble";
+              if (j === 0 && messages[j].author === "user") {
+                  messageDiv.className += " dialog-start";
+              }
+              var authorLabel = messages[j].author === "user" ? "User" : "Assistant";
+
+              var html = '<div class="author">' + authorLabel + '<\/div>';
+              if (messages[j].inserted_at) {
+                  html += '<div class="meta">' + escapeHtml(formatDate(messages[j].inserted_at)) + '<\/div>';
+              }
+
+              if (messages[j].parts) {
+                  for (var k = 0; k < messages[j].parts.length; k++) {
+                      var part = messages[j].parts[k];
+                      if (part.text) {
+                          html += '<div class="content">' + parseContent(part.text) + '<\/div>';
+                      }
+                  }
+              }
+
+              messageDiv.innerHTML = html;
+              var item = document.createElement("div");
+              item.className = "timeline-item " + authorClass;
+              item.appendChild(messageDiv);
+              timeline.appendChild(item);
+          }
+          div.appendChild(timeline);
+          div.innerHTML += '<div class="dialog-end">Конец диалога<\/div>';
+          root.appendChild(div);
+      }
+
+      function safeHighlight(container) {
+          if (!window.Prism) return;
+          var codeBlocks = (container || document).querySelectorAll('pre code');
+          for (var i = 0; i < codeBlocks.length; i++) {
+              try {
+                  Prism.highlightElement(codeBlocks[i]);
+              } catch (e) {
+                  // Игнорируем ошибки подсветки (например, отсутствующие языковые модули)
+              }
+          }
+      }
+
+      function renderChunk(conversations, chunkIndex, position) {
+          var root = document.getElementById("root");
+          var container = document.createElement('div');
+          container.className = 'chunk';
+          container.setAttribute('data-chunk', String(chunkIndex));
+
+          for (var i = 0; i < conversations.length; i++) {
+              renderConversation(conversations[i], container, i);
+          }
+
+          if (position === 'prepend') {
+              root.insertBefore(container, root.firstChild);
+          } else {
+              root.appendChild(container);
+          }
+          safeHighlight(container);
+      }
+
+      function removeChunkFromDom(chunkIndex) {
+          var root = document.getElementById("root");
+          var nodes = root.querySelectorAll('.chunk');
+          for (var i = 0; i < nodes.length; i++) {
+              if (nodes[i].getAttribute('data-chunk') === String(chunkIndex)) {
+                  root.removeChild(nodes[i]);
+                  return;
+              }
+          }
+      }
+
+      function enforceChunkWindow(direction) {
+          while (displayedChunks.length > 2) {
+              var toRemove;
+              if (direction === 'prepend') {
+                  // при показе предыдущих удаляем самый новый
+                  toRemove = displayedChunks.pop();
+              } else {
+                  // при загрузке новых удаляем самый старый
+                  toRemove = displayedChunks.shift();
+              }
+              removeChunkFromDom(toRemove);
+          }
+      }
+
+      function updateButtons() {
+          if (downloadChunkButton) downloadChunkButton.disabled = isLoading || displayedChunks.length === 0 || isZipping;
+          if (downloadAllZipButton) downloadAllZipButton.disabled = isLoading || isZipping || totalChunks === 0;
+      }
+
+      function setEmptyStateVisible(visible) {
+          var empty = document.getElementById('empty-state');
+          if (!empty) return;
+          empty.style.display = visible ? 'flex' : 'none';
+      }
+
+      function setProgress(visible, value, text) {
+          if (!sidebarProgress || !sidebarProgressFill || !sidebarProgressText) return;
+          sidebarProgress.style.display = visible ? 'flex' : 'none';
+          if (typeof value === 'number') {
+              var pct = Math.max(0, Math.min(100, Math.round(value)));
+              sidebarProgressFill.style.width = pct + '%';
+              sidebarProgressText.textContent = pct + '%';
+          }
+          if (text) {
+              if (sidebarStatus) sidebarStatus.textContent = text;
+          }
+      }
+
+      function scrollContentToTop(behavior) {
+          var container = document.getElementById('workspace');
+          var mode = behavior || 'auto';
+          if (container) {
+              container.scrollTo({ top: 0, behavior: mode });
+          } else {
+              window.scrollTo({ top: 0, behavior: mode });
+          }
+      }
+
+      function handleChunkFileList(files) {
+          var matched = files.filter(function(f) {
+              return /data_\d+\.js$/i.test(f.name);
+          });
+          matched.sort(function(a, b) {
+              var na = parseInt(a.name.match(/data_(\d+)\.js/i)[1], 10);
+              var nb = parseInt(b.name.match(/data_(\d+)\.js/i)[1], 10);
+              return na - nb;
+          });
+
+          if (matched.length === 0) {
+              showModal('Файлы не найдены', 'Не найдено файлов data_###.js');
+              setStatus('Файлы чанков не найдены');
+              return;
+          }
+
+          fileChunks = matched;
+          totalChunks = matched.length;
+          setStatus('Файлы обнаружены');
+          buildSidebarFromFiles(matched);
+
+          // Сброс и загрузка первого чанка
+          currentChunkIndex = 0;
+          allConversations = [];
+          displayedChunks = [];
+          document.getElementById('root').innerHTML = '';
+          setEmptyStateVisible(true);
+          updateButtons();
+
+          isLoading = true;
+          loadChunkFile(1).then(function(chunk) {
+              currentChunkIndex = 1;
+              allConversations = chunk.slice();
+              renderChunk(chunk, 1, 'append');
+              displayedChunks = [1];
+              setEmptyStateVisible(false);
+              scrollContentToTop();
+              showModal('Файлы обнаружены', 'Найдено чанков: ' + matched.length);
+              setStatus('Загружено: ' + allConversations.length);
+              setActiveSidebar(1);
+              updateButtons();
+          }).catch(function(err) {
+              showModal('Ошибка', 'Не удалось прочитать первый чанк. ' + (err && err.message ? err.message : ''));
+              setStatus('Файлы чанков не найдены');
+          }).finally(function() {
+              isLoading = false;
+              updateButtons();
+          });
+      }
+
+      function sanitizeFileName(name) {
+          return (name || 'dialog')
+              .replace(/[\\\/:*?"<>|]/g, '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 80);
+      }
+
+      function escapeMd(text) {
+          if (!text) return '';
+          return text.replace(/```/g, '```');
+      }
+
+      function chunkToMarkdown(conversations) {
+          var lines = [];
+          for (var i = 0; i < conversations.length; i++) {
+              var conv = conversations[i];
+              var title = conv && conv.title ? conv.title : 'Без названия';
+              lines.push('# ' + title);
+              var messages = getConversationMessages(conv);
+              for (var j = 0; j < messages.length; j++) {
+                  var role = messages[j].author === 'user' ? 'User' : 'Assistant';
+                  lines.push('## ' + role);
+                  if (messages[j].inserted_at) {
+                      lines.push('_' + formatDate(messages[j].inserted_at) + '_');
+                  }
+                  if (messages[j].parts) {
+                      for (var k = 0; k < messages[j].parts.length; k++) {
+                          var part = messages[j].parts[k];
+                          if (part.text) {
+                              lines.push(escapeMd(part.text));
+                          }
+                      }
+                  }
+                  lines.push('');
+              }
+              lines.push('---');
+              lines.push('');
+          }
+          return lines.join('\n');
+      }
+
+      function downloadCurrentChunk() {
+          if (displayedChunks.length === 0 || !allConversations.length) return;
+          var chunkIndex = displayedChunks[displayedChunks.length - 1];
+          var content = chunkToMarkdown(allConversations);
+          var blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = sanitizeFileName('chunk_' + chunkIndex + '.md');
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+      }
+
+      function conversationToMarkdown(conv) {
+          var lines = [];
+          var title = conv && conv.title ? conv.title : 'Без названия';
+          lines.push('# ' + title);
+          var messages = getConversationMessages(conv);
+          for (var j = 0; j < messages.length; j++) {
+              var role = messages[j].author === 'user' ? 'User' : 'Assistant';
+              lines.push('## ' + role);
+              if (messages[j].inserted_at) {
+                  lines.push('_' + formatDate(messages[j].inserted_at) + '_');
+              }
+              if (messages[j].parts) {
+                  for (var k = 0; k < messages[j].parts.length; k++) {
+                      var part = messages[j].parts[k];
+                      if (part.text) {
+                          lines.push(escapeMd(part.text));
+                      }
+                  }
+              }
+              lines.push('');
+          }
+          return lines.join('\n');
+      }
+
+      function downloadCurrentChunkZip() {
+          if (displayedChunks.length === 0 || !allConversations.length) return;
+          if (!window.JSZip) {
+              showModal('Ошибка', 'JSZip не загружен. Проверьте доступ к CDN.');
+              return;
+          }
+          var chunkIndex = displayedChunks[displayedChunks.length - 1];
+          isZipping = true;
+          updateButtons();
+
+          var zip = new JSZip();
+          for (var i = 0; i < allConversations.length; i++) {
+              var conv = allConversations[i];
+              var title = conv && conv.title ? conv.title : 'dialog';
+              var fileName = sanitizeFileName((i + 1) + '_' + title) + '.md';
+              zip.file(fileName, conversationToMarkdown(conv));
+          }
+
+          zip.generateAsync({ type: 'blob' }).then(function(content) {
+              var url = URL.createObjectURL(content);
+              var link = document.createElement('a');
+              link.href = url;
+              link.download = sanitizeFileName('chunk_' + chunkIndex) + '.zip';
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              URL.revokeObjectURL(url);
+          }).catch(function() {
+              showModal('Ошибка', 'Не удалось сформировать ZIP');
+          }).finally(function() {
+              isZipping = false;
+              updateButtons();
+          });
+      }
+
+      function downloadAllChunksZip() {
+          if (!window.JSZip) {
+              showModal('Ошибка', 'JSZip не загружен. Проверьте доступ к CDN.');
+              return;
+          }
+          if (!totalChunks || totalChunks < 1) return;
+          isZipping = true;
+          updateButtons();
+          setStatus('Экспорт чанков в ZIP...');
+          setProgress(true, 0, 'Экспорт ZIP...');
+
+          var zip = new JSZip();
+          var seq = Promise.resolve();
+          for (var i = 1; i <= totalChunks; i++) {
+              (function(idx) {
+                  seq = seq.then(function() {
+                      var pct = (idx / totalChunks) * 100;
+                      setProgress(true, pct, 'Экспорт: ' + idx + '/' + totalChunks);
+                      return loadChunkFile(idx).then(function(chunk) {
+                          if (!chunk || chunk.length === 0) return;
+                          for (var j = 0; j < chunk.length; j++) {
+                              var conv = chunk[j];
+                              var title = conv && conv.title ? conv.title : 'dialog';
+                              var fileName = sanitizeFileName('chunk_' + String(idx).padStart(3, '0') + '_' + (j + 1) + '_' + title) + '.md';
+                              zip.file(fileName, conversationToMarkdown(conv));
+                          }
+                      });
+                  });
+              })(i);
+          }
+
+          seq.then(function() {
+              return zip.generateAsync({ type: 'blob' });
+          }).then(function(content) {
+              var url = URL.createObjectURL(content);
+              var link = document.createElement('a');
+              link.href = url;
+              link.download = 'all_chunks.zip';
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              URL.revokeObjectURL(url);
+              setProgress(false, 100);
+              setStatus('Экспорт завершен');
+              if (sidebarStatus) sidebarStatus.textContent = 'Диалогов: ' + chunkMeta.length;
+          }).catch(function() {
+              showModal('Ошибка', 'Не удалось сформировать ZIP');
+          }).finally(function() {
+              isZipping = false;
+              setProgress(false, 100);
+              updateButtons();
+          });
+      }
+
+
+      function setupControls() {
+          downloadChunkButton = document.getElementById('download-chunk');
+          downloadAllZipButton = document.getElementById('download-all-zip');
+          exportToggle = document.getElementById('export-toggle');
+          exportMenu = document.getElementById('export-menu');
+          statusLabel = document.getElementById('status');
+          sidebarList = document.getElementById('sidebar-list');
+          sidebarSearch = document.getElementById('sidebar-search');
+          sidebarStatus = document.getElementById('sidebar-status');
+          sidebarProgress = document.getElementById('sidebar-progress');
+          sidebarProgressFill = document.getElementById('sidebar-progress-fill');
+          sidebarProgressText = document.getElementById('sidebar-progress-text');
+          openFolderButton = document.getElementById('open-folder');
+          chunksPicker = document.getElementById('chunks-picker');
+          openFilesButton = document.getElementById('open-files');
+          chunksPickerFiles = document.getElementById('chunks-picker-files');
+          modalEl = document.getElementById('modal');
+          modalTitleEl = document.getElementById('modal-title');
+          modalTextEl = document.getElementById('modal-text');
+          var modalOk = document.getElementById('modal-ok');
+
+          if (modalOk) {
+              modalOk.addEventListener('click', hideModal);
+          }
+
+          var saved = localStorage.getItem('chunksDir');
+          if (saved) {
+              chunksDir = normalizeChunksDir(saved);
+          }
+
+          if (downloadChunkButton) {
+              downloadChunkButton.addEventListener('click', downloadCurrentChunk);
+              downloadChunkButton.disabled = true;
+          }
+          if (downloadAllZipButton) {
+              downloadAllZipButton.addEventListener('click', downloadAllChunksZip);
+              downloadAllZipButton.disabled = true;
+          }
+          if (exportToggle && exportMenu) {
+              exportToggle.addEventListener('click', function(e) {
+                  e.stopPropagation();
+                  exportMenu.classList.toggle('show');
+              });
+              exportMenu.addEventListener('click', function(e) {
+                  if (e.target && e.target.classList.contains('dropdown-item')) {
+                      exportMenu.classList.remove('show');
+                  }
+              });
+              document.addEventListener('click', function(e) {
+                  if (!exportMenu.contains(e.target) && e.target !== exportToggle) {
+                      exportMenu.classList.remove('show');
+                  }
+              });
+          }
+
+          if (openFolderButton && chunksPicker) {
+              openFolderButton.addEventListener('click', function() {
+                  chunksPicker.click();
+              });
+              chunksPicker.addEventListener('change', function() {
+                  var files = Array.prototype.slice.call(chunksPicker.files || []);
+                  handleChunkFileList(files);
+              });
+          }
+
+          if (openFilesButton && chunksPickerFiles) {
+              openFilesButton.addEventListener('click', function() {
+                  chunksPickerFiles.click();
+              });
+              chunksPickerFiles.addEventListener('change', function() {
+                  var files = Array.prototype.slice.call(chunksPickerFiles.files || []);
+                  handleChunkFileList(files);
+              });
+          }
+
+
+          if (sidebarSearch) {
+              sidebarSearch.addEventListener('input', function() {
+                  filterSidebar(sidebarSearch.value);
+              });
+          }
+      }
+
+      function init() {
+          setupControls();
+          setStatus('Нажмите "Открыть" и выберите папку с чанками');
+          setEmptyStateVisible(true);
+          setupScrollTop();
+      }
+
+      function setupScrollTop() {
+          var btn = document.getElementById('scroll-top');
+          if (!btn) return;
+          var container = document.getElementById('workspace');
+          var target = container || window;
+          target.addEventListener('scroll', function() {
+              var top = container ? container.scrollTop : window.scrollY;
+              if (top > 300) {
+                  btn.classList.add('show');
+              } else {
+                  btn.classList.remove('show');
+              }
+          });
+          btn.addEventListener('click', function() {
+              scrollContentToTop('smooth');
+          });
+      }
+
+      window.onload = init;
+    </script>
+  </head>
+  <body>
+    <div id="layout">
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-header-top">
+            <h3 class="sidebar-title">Диалоги</h3>
+            <div class="action-group">
+              <button id="open-folder" class="btn btn-secondary btn-small" title="Открыть папку">📂 Открыть</button>
+              <button id="open-files" class="btn btn-secondary btn-small" title="Выбрать файлы">🧩 Файлы</button>
+              <div class="dropdown">
+                <button id="export-toggle" class="btn btn-secondary btn-small" title="Экспорт">⬇ Экспорт</button>
+                <div id="export-menu" class="dropdown-menu">
+                  <button id="download-chunk" class="dropdown-item">В Obsidian</button>
+                  <button id="download-all-zip" class="dropdown-item">Все чанки в zip</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input id="sidebar-search" class="sidebar-search" type="text" placeholder="Поиск по заголовкам...">
+          </div>
+          <div id="sidebar-status" class="sidebar-meta">Список не загружен</div>
+          <div class="sidebar-hint">Если фильтр по расширению не виден, используйте кнопку «Файлы».</div>
+          <div id="sidebar-progress" class="sidebar-progress">
+            <div class="progress-bar">
+              <div id="sidebar-progress-fill" class="progress-bar-fill"></div>
+            </div>
+            <div id="sidebar-progress-text" class="progress-text">0%</div>
+          </div>
+        </div>
+        <div id="sidebar-list" class="sidebar-list"></div>
+      </aside>
+      <main id="main">
+        <div id="workspace" class="workspace">
+          <div id="empty-state" class="empty-state">
+            <div class="empty-icon">🗂️</div>
+            <div class="empty-title">Начните работу</div>
+            <p>Нажмите «Открыть» вверху слева и выберите папку с чанками,</p>
+            <p>чтобы увидеть список диалогов.</p>
+            <p>Ожидаются файлы формата <code>data_###.js</code>.</p>
+          </div>
+          <div id="root"></div>
+        </div>
+        <input id="chunks-picker" type="file" webkitdirectory multiple accept=".js" style="display:none">
+        <input id="chunks-picker-files" type="file" multiple accept=".js" style="display:none">
+      </main>
+    </div>
+    <div class="modal" id="modal" aria-hidden="true">
+      <div class="modal-content">
+        <h3 id="modal-title">Сообщение</h3>
+        <p id="modal-text"></p>
+        <div class="modal-actions">
+          <button id="modal-ok">OK</button>
+        </div>
+      </div>
+    </div>
+    <button id="scroll-top" class="scroll-top" title="Наверх">↑</button>
+  </body>
+</html>
