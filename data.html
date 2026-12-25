@@ -1208,16 +1208,18 @@
           // Маркер "yaml" (отдельной строкой)
           if (trimmed.toLowerCase() === 'yaml') return true;
 
-          // YAML ключ: значение (ключ без пробелов)
-          if (/^\s*[\w-]+\s*:\s*.*$/.test(line)) return true;
+          // YAML ключ: значение (латинский ключ, в т.ч. с отступом)
+          if (/^\s*[A-Za-z_][\w.-]*\s*:\s*.*$/.test(line)) return true;
 
-          // YAML список
-          if (/^\s*-\s+.+$/.test(line)) return true;
-
-          // YAML вложенные ключи (с отступом)
-          if (/^\s{2,}[\w-]+\s*:\s*.*$/.test(line)) return true;
-
+          // Список "- item" НЕ начинает YAML-блок: это может быть markdown-список.
+          // Такие строки допускаются только как продолжение уже открытого блока.
           return false;
+      }
+
+      // Строка списка YAML ("- item"): допустима только внутри открытого YAML-блока
+      function isYamlListItem(line) {
+          if (!line) return false;
+          return /^\s*-\s+.+$/.test(line);
       }
 
       // Функция для извлечения YAML из текста
@@ -1242,7 +1244,7 @@
                   continue;
               }
 
-              var isYaml = isYamlLine(line);
+              var isYaml = inYaml ? (isYamlLine(line) || isYamlListItem(line)) : isYamlLine(line);
               var isEmpty = trimmed === '';
 
               if (!inYaml && isYaml) {
@@ -1261,7 +1263,7 @@
                       // Пустые строки внутри YAML, смотрим вперед
                       var hasMoreYamlAhead = false;
                       for (var k = i + 1; k < Math.min(i + 4, lines.length); k++) {
-                          if (isYamlLine(lines[k])) {
+                          if (isYamlLine(lines[k]) || isYamlListItem(lines[k])) {
                               hasMoreYamlAhead = true;
                               break;
                           }
@@ -1287,7 +1289,7 @@
                       // Не YAML строка
                       var hasMoreYamlAhead2 = false;
                       for (var n = i + 1; n < Math.min(i + 3, lines.length); n++) {
-                          if (isYamlLine(lines[n])) {
+                          if (isYamlLine(lines[n]) || isYamlListItem(lines[n])) {
                               hasMoreYamlAhead2 = true;
                               break;
                           }
