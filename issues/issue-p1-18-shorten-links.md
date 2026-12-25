@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/18) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `cbcf0fb` |
 | Важность | **P1** — читаемость интерфейса |
 | Компонент | `data.html`: `parseMarkdownText()` (ссылки), новые `linkifyBareUrls()` / `shortenUrl()` |
 | Тесты | `tests/parsers.test.js` → `issue-p1-18a`, `issue-p1-18b` (+ guard `guard-code-url-not-linked`, `guard-markdown-link`) |
