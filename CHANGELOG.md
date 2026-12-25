@@ -35,6 +35,14 @@
 - Добавлены тесты `tests/convert.test.js` (запуск `python3 convert.py` в изолированном
   временном каталоге): 4 приёмочных теста P1-15 + guard на явные аргументы.
 - Обновлены примеры запуска `convert.py` в `README.md`, `docs.md`, `AGENTS.md`.
+- Добавлен ADR-0001 `docs/adr/0001-data-archives-metadata-and-duplicates.md`: как читать архивы
+  выгрузки DeepSeek из `data/` (`export_format_version` 3: `manifest.json`, `user.json`,
+  `chat_sessions/<uuid>.json`, вложения `*_files/`), какие метаданные собирать
+  (`data/meta/archives.json`, `data/meta/chats.jsonl`, `data/meta/duplicates.md`) и как
+  определять дубли чатов (ключ — `id` сессии; `content_hash` с нормализацией эфемерных полей
+  `results[].signature`, `elapsed_secs`, `accumulated_token_usage`, `export_path`).
+  Проверено на двух архивах из `data/`: 271 общий чат → 270 точных дублей, 1 дописанный
+  (`extended`), 19 новых; `content-copy` и `conflict` — 0.
 
 ## Выполненные работы
 

@@ -9,6 +9,7 @@
 convert.py            # conversations.json -> data_###.js (чанки) + data.js
 data.html             # весь фронтенд: CSS + инлайн-скрипт + разметка (2767 строк)
 data/                 # архивы выгрузки DeepSeek (содержимое НЕ коммитится, в git только .gitkeep)
+docs/adr/             # архитектурные решения (ADR): NNNN-<тема>.md
 issues/               # открытые дефекты: issue-<p0|p1>-<NN>-<slug>.md + README.md (индекс)
 tests/                # Node-тесты без зависимостей: node tests/run-tests.js
 images/, README.md, docs.md, CHANGELOG.md, LICENSE
@@ -150,3 +151,7 @@ CI: `.github/workflows/tests.yml` (GitHub Actions, Node 20, `push`/`pull_request
   метаданные сайдбара берутся из `data[0]` каждого чанка.
 - P2-дефекты (санитайзинг URL, ветвящиеся диалоги, `data.js` в UI) пока не заведены в issue;
   при работе над ними — сначала issue + красный тест.
+- Архитектурные решения (форматы данных, инструменты, схема хранения) фиксируются в ADR:
+  `docs/adr/NNNN-<тема>.md` (контекст → решение → последствия → открытые вопросы). Пример:
+  `docs/adr/0001-data-archives-metadata-and-duplicates.md` — чтение архивов выгрузки из `data/`,
+  метаданные и поиск дублей чатов.
