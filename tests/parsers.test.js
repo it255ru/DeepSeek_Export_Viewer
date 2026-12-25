@@ -178,5 +178,54 @@ module.exports = [
       assert.strictEqual(bad.data, null);
       assert.ok(bad.error && bad.error.length > 0, 'нет текста ошибки');
     }
+  },
+  {
+    id: 'issue-p1-18a',
+    name: 'длинный «голый» URL становится короткой кликабельной ссылкой',
+    run() {
+      const url = 'https://learn.cisecurity.org/e/799323/l-799323-2020-07-20-28mnm/2mnqr/2782745989/h/4CK_y3eni489dS1Pai92dRi7cy7tw6rSZuJC1sQI6S0';
+      const out = api().parseContent('Скачай: ' + url);
+      assert.ok(out.indexOf('href="' + url + '"') !== -1, 'нет href с полным URL:\n' + out);
+      assert.ok(/<a [^>]*target="_blank"/.test(out), 'нет target="_blank":\n' + out);
+      assert.ok(/learn\.cisecurity\.org\/…/.test(out), 'нет короткой подписи ссылки:\n' + out);
+      const textOnly = out.replace(/<a [^>]*>[\s\S]*?<\/a>/g, '');
+      assert.ok(textOnly.indexOf('learn.cisecurity.org') === -1, 'длинный URL остался текстом:\n' + out);
+    }
+  },
+  {
+    id: 'issue-p1-18b',
+    name: 'короткий URL линкуется целиком; хвостовая пунктуация не входит в ссылку',
+    run() {
+      const short = api().parseContent('см. https://example.com/short');
+      assert.ok(short.indexOf('href="https://example.com/short"') !== -1, short);
+      assert.ok(/>https:\/\/example\.com\/short<\/a>/.test(short), 'короткий URL должен быть подписан целиком:\n' + short);
+
+      const punct = api().parseContent('Открой https://example.com/a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p.');
+      assert.ok(
+        punct.indexOf('href="https://example.com/a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p"') !== -1,
+        'точка в конце не должна попадать в href:\n' + punct
+      );
+      assert.ok(/<\/a>\./.test(punct), 'точка после ссылки потеряна:\n' + punct);
+    }
+  },
+  {
+    id: 'guard-code-url-not-linked',
+    name: 'URL внутри кода (фенс и инлайн) не превращается в ссылку',
+    run() {
+      const url = 'https://example.com/a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p';
+      const fence = api().parseContent('```\n' + url + '\n```');
+      assert.ok(fence.indexOf('<a ') === -1, 'URL в блоке кода не должен линковаться:\n' + fence);
+      const inline = api().parseContent('см. `' + url + '`');
+      assert.ok(inline.indexOf('<a ') === -1, 'URL в инлайн-коде не должен линковаться:\n' + inline);
+    }
+  },
+  {
+    id: 'guard-markdown-link',
+    name: 'markdown-ссылка [текст](url) остаётся ссылкой с исходным текстом',
+    run() {
+      const out = api().parseContent('См. [документацию](https://example.com/docs/a/b/c/d/e/f/g/h/i/j/k/l/m)');
+      assert.ok(out.indexOf('href="https://example.com/docs/a/b/c/d/e/f/g/h/i/j/k/l/m"') !== -1, out);
+      assert.ok(/>документацию<\/a>/.test(out), 'текст markdown-ссылки не должен сокращаться:\n' + out);
+    }
   }
 ];

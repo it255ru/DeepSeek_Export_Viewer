@@ -13,8 +13,9 @@
 
 ## Открытые
 
-Открытых issue нет — все 17 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
-из раздела «Порядок работы»: файл `issue-<p0|p1>-<NN>-<slug>.md` + красный тест.
+| № | Файл | Суть | Тест | GitHub |
+|---|---|---|---|---|
+| 18 | [issue-p1-18-shorten-links.md](issue-p1-18-shorten-links.md) | Длинные «голые» URL → короткая кликабельная ссылка | `issue-p1-18a`, `issue-p1-18b` | [#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/18) |
 
 ## Порядок работы
 
@@ -50,12 +51,11 @@
 
 ## Статус на 25.12.2026
 
-Открытых issue нет. Закрыто 17 issue (P0: 01–07, P1: 08–17).
-`node tests/run-tests.js` → **48 passed, 0 failed** (13 guard-тестов + 35 приёмочных,
-все зелёные).
+Открыт 1 issue (P1-18): `node tests/run-tests.js` → 50 passed, 2 failed (2 теста P1-18
+красные). Закрыто 17 issue (P0: 01–07, P1: 08–17).
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#17). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#18). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,
