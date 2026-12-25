@@ -72,7 +72,7 @@ function assistantMsg(id, at, fragments, extra) {
 // Чат A: одинаковое содержимое, но в разных архивах отличаются эфемерные поля
 // (results[].signature, THINK.elapsed_secs, accumulated_token_usage) — должен быть duplicate.
 function chatA(sig, elapsed, usage) {
-  return session(ID_A, 'Чат A', AT, '2026-11-01T10:05:00.000Z', [
+  const s = session(ID_A, 'Чат A', AT, '2026-11-01T10:05:00.000Z', [
     userMsg(1, 'привет', AT),
     assistantMsg(2, AT, [
       {
@@ -83,6 +83,11 @@ function chatA(sig, elapsed, usage) {
       { type: 'RESPONSE', content: 'ответ' }
     ], { accumulated_token_usage: usage })
   ]);
+  // Для проверки issue-p1-16i: закреплённый чат с thinking и поиском.
+  s.pinned = true;
+  s.messages[1].thinking_enabled = true;
+  s.messages[1].search_enabled = true;
+  return s;
 }
 
 // Чат B: в декабрьском архиве дописаны сообщения 3–4 (старая версия — префикс) → extended.
@@ -400,6 +405,36 @@ module.exports = [
           ['archives.json', 'chats.jsonl', 'duplicates.md'],
           'в data/meta не тот набор файлов'
         );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-16i',
+    name: 'pinned / has_thinking / has_search у чата и счётчики по архиву',
+    run() {
+      withWorkdir(function(dir) {
+        const meta = scanAndRead(dir);
+        for (const c of meta.chats) {
+          assert.strictEqual(typeof c.pinned, 'boolean', 'у чата ' + c.id + ' нет булева pinned');
+          assert.strictEqual(typeof c.has_thinking, 'boolean', 'у чата ' + c.id + ' нет булева has_thinking');
+          assert.strictEqual(typeof c.has_search, 'boolean', 'у чата ' + c.id + ' нет булева has_search');
+        }
+        const a = findChat(meta, ID_A);
+        assert.strictEqual(a.pinned, true, 'чат A должен быть pinned');
+        assert.strictEqual(a.has_thinking, true, 'у чата A должен быть has_thinking');
+        assert.strictEqual(a.has_search, true, 'у чата A должен быть has_search');
+
+        const b = findChat(meta, ID_B);
+        assert.strictEqual(b.pinned, false);
+        assert.strictEqual(b.has_thinking, false);
+        assert.strictEqual(b.has_search, false);
+
+        for (const file of [ARCH1, ARCH2]) {
+          const arch = findArchive(meta, file);
+          assert.strictEqual(arch.pinned_chats, 1, file + ': pinned_chats');
+          assert.strictEqual(arch.chats_with_thinking, 1, file + ': chats_with_thinking');
+          assert.strictEqual(arch.chats_with_search, 1, file + ': chats_with_search');
+        }
       });
     }
   }

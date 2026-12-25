@@ -43,8 +43,15 @@
   `results[].signature`, `elapsed_secs`, `accumulated_token_usage`, `export_path`).
   Проверено на двух архивах из `data/`: 271 общий чат → 270 точных дублей, 1 дописанный
   (`extended`), 19 новых; `content-copy` и `conflict` — 0.
+- ADR-0001 принят (2026-12-25). Решения по открытым вопросам: метаданные в `data/meta/`;
+  в индекс включены `pinned`, `has_thinking`, `has_search` у чата и счётчики по архиву
+  (`pinned_chats`, `chats_with_thinking`, `chats_with_search`); `content-copy` — без
+  автовыбора канонической версии (ручной разбор); JSONL — канон, DuckDB — опциональный
+  локальный «читатель» (примеры SQL в ADR, не зависимость проекта/тестов/CI). Добавлены
+  уточнение v3/v4 (`export_format_version` — версия формата, не продукта) и правило
+  `extended` (строго больше сообщений + префикс; иначе `conflict`).
 - Заведён issue **P1-16** (#16) и красные тесты `tests/archives.test.js` (`issue-p1-16a` …
-  `issue-p1-16h`) по ADR-0001: `archives.py` (`scan`, `duplicates`) — метаданные архивов
+  `issue-p1-16i`) по ADR-0001: `archives.py` (`scan`, `duplicates`) — метаданные архивов
   и поиск дублей; фикстуры — синтетические zip-архивы, собираемые в тесте. Реализация —
   следующий шаг.
 
