@@ -42,7 +42,7 @@
 
 | № | GitHub | Суть | Тесты (остаются как регрессионные) | Закрыт |
 |---|---|---|---|---|
-| 01 | [#1](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/1) | Markdown-списки через `-` рендерились как YAML-код-блок | `issue-p0-01`, `issue-p0-01b` | 25.12.2026 |
+| 01 | [#1](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/1) | Markdown-списки через `-` рендерились как YAML-код-блок | `issue-p0-01`, `issue-p0-01b` | 25.12.2026, `c14a502` |
 
 ## Статус на 25.12.2026
 
