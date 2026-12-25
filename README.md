@@ -68,18 +68,24 @@ python3 archives.py scan
 # отчёт по дублям -> data/meta/duplicates.md
 python3 archives.py duplicates
 
-# экспорт чатов в чанки для просмотра во вьюере -> data/chanks/data_###.js
+# экспорт чатов в чанки для просмотра во вьюере -> data/chanks/data_###.js (+ index.json)
 python3 archives.py export
+
+# полная пересборка (удалить прежние чанки и index.json)
+python3 archives.py export --rebuild
 
 # явные пути / размер чанка
 python3 archives.py scan --data-dir data --out data/meta
 python3 archives.py export --chunk-size 1 --out data/chanks
 ```
 
-Экспорт (`export`) берёт актуальную версию каждого чата (max `updated_at`), пишет по одному
-чату на чанк `data/chanks/data_###.js` (новые сначала) в формате вьюера (`mapping`), удаляет
-прежние `data_*.js` в каталоге вывода. Для просмотра: открыть `data.html` → «Открыть» →
-выбрать `data/chanks`.
+Экспорт (`export`) берёт актуальную версию каждого чата (max `updated_at`) и пишет
+`data/chanks/data_###.js` (по одному чату на чанк, новые сначала, формат вьюера `mapping`),
+рядом ведётся `data/chanks/index.json` (`id` → файл, `content_hash`, `updated_at`).
+Первый запуск (или `--rebuild`) — полная пересборка; повторный запуск — инкрементально:
+новый архив добавляет **только новые чаты** (новыми файлами `data_291…`), дописанные чаты
+(`extended`) обновляются в своём файле, остальные не переписываются. Для просмотра:
+открыть `data.html` → «Открыть» → выбрать `data/chanks`.
 
 Что получается в `data/meta/`:
 

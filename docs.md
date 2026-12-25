@@ -61,11 +61,14 @@ python3 convert.py --chunk-size 100 --chunks-dir chanks
 ```shell
 python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
 python3 archives.py duplicates  # -> data/meta/duplicates.md
-python3 archives.py export      # -> data/chanks/data_###.js (чанки для вьюера)
+python3 archives.py export      # -> data/chanks/data_###.js + index.json (чанки для вьюера)
+python3 archives.py export --rebuild   # полная пересборка чанков и индекса
 ```
 
 `export` пишет по одному чату на чанк в формате вьюера (`mapping`, актуальные версии дублей,
-новые сначала); после него можно открыть `data.html` → «Открыть» → выбрать `data/chanks`.
+новые сначала) и ведёт `data/chanks/index.json`: повторный запуск после нового архива
+добавляет только новые чаты (новыми файлами), дописанные — обновляет в их файле.
+После него можно открыть `data.html` → «Открыть» → выбрать `data/chanks`.
 
 - `archives.json` — метаданные архивов (сессии, сообщения, вложения, `user_id`,
   `pinned_chats`, `chats_with_thinking`, `chats_with_search`, типы фрагментов, даты);

@@ -36,6 +36,10 @@ SCHEMA_VERSION = 1
 # Типы фрагментов, текст которых попадает в экспорт для вьюера
 TEXT_FRAGMENT_TYPES = ('REQUEST', 'RESPONSE', 'TEMPLATE_RESPONSE')
 
+# Индекс выгруженных чатов рядом с чанками (для инкрементального export, issue-p1-19)
+INDEX_FILE = 'index.json'
+INDEX_SCHEMA = 1
+
 # Сессия: chat_sessions/<uuid>.json
 SESSION_RE = re.compile(r'^chat_sessions/([0-9a-fA-F-]{36})\.json$')
 
@@ -473,16 +477,11 @@ def build_conversation(session):
     }
 
 
-def cmd_export(args):
-    data_dir = os.path.join(script_dir, args.data_dir)
-    out_dir = os.path.join(script_dir, args.out)
+def collect_active_sessions(data_dir):
+    """Читает все архивы и возвращает {id: (key, raw_session)} с актуальной версией чата."""
     sources = find_sources(data_dir)
     if not sources:
-        print('Ошибка: в %s нет архивов (*.zip)' % rel_path(data_dir), file=sys.stderr)
-        return 1
-
-    # Актуальная версия чата: max(updated_at), затем max(message_count);
-    # при полном равенстве побеждает более поздний архив (sources отсортированы по имени).
+        return None
     active = {}
     for file_name, src, path in sources:
         try:
@@ -499,29 +498,179 @@ def cmd_export(args):
         finally:
             src.close()
         print('  %s: прочитано' % file_name, flush=True)
+    return active
 
-    sessions = [v[1] for v in active.values()]
-    sessions.sort(key=lambda s: (s.get('inserted_at') or '', s.get('id') or ''), reverse=True)
-    conversations = [build_conversation(s) for s in sessions]
 
-    os.makedirs(out_dir, exist_ok=True)
+def index_entry(file_name, session):
+    """Запись индекса по чату (для инкрементального export)."""
+    messages = session.get('messages') or []
+    return {
+        'file': file_name,
+        'title': session.get('title') or 'Без названия',
+        'inserted_at': session.get('inserted_at'),
+        'updated_at': session.get('updated_at'),
+        'message_count': len(messages),
+        'content_hash': content_hash(messages),
+    }
+
+
+def load_index(out_dir):
+    path = os.path.join(out_dir, INDEX_FILE)
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (ValueError, OSError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get('chats'), dict):
+        return data
+    return None
+
+
+def save_index(out_dir, chats, chunk_size):
+    path = os.path.join(out_dir, INDEX_FILE)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({
+            'schema': INDEX_SCHEMA,
+            'generated_at': now_iso(),
+            'chunk_size': chunk_size,
+            'chats': chats,
+        }, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write('\n')
+
+
+def max_chunk_number(out_dir):
+    top = 0
+    if os.path.isdir(out_dir):
+        for name in os.listdir(out_dir):
+            m = re.match(r'^data_(\d+)\.js$', name)
+            if m:
+                top = max(top, int(m.group(1)))
+    return top
+
+
+def read_chunk_conversations(path):
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    start = text.find('[')
+    end = text.rfind(']')
+    if start == -1 or end <= start:
+        return []
+    return json.loads(text[start:end + 1])
+
+
+def replace_conversation_in_chunk(path, conversation):
+    """Заменяет диалог с тем же id в существующем чанке (обновлённая версия чата)."""
+    conversations = read_chunk_conversations(path)
+    replaced = False
+    for i, conv in enumerate(conversations):
+        if isinstance(conv, dict) and conv.get('id') == conversation.get('id'):
+            conversations[i] = conversation
+            replaced = True
+            break
+    if not replaced:
+        conversations.append(conversation)
+    write_js_file(path, conversations)
+
+
+def export_full(out_dir, sessions, chunk_size):
+    """Полная пересборка каталога чанков и индекса (первый запуск или --rebuild)."""
     removed = 0
     for name in sorted(os.listdir(out_dir)):
-        if re.match(r'^data_\d+\.js$', name):
+        if re.match(r'^data_\d+\.js$', name) or name == INDEX_FILE:
             os.remove(os.path.join(out_dir, name))
             removed += 1
 
-    chunk_size = max(1, int(args.chunk_size or 1))
+    chats_index = {}
     chunks = 0
-    for idx in range(0, len(conversations), chunk_size):
-        chunk = conversations[idx:idx + chunk_size]
+    for idx in range(0, len(sessions), chunk_size):
+        chunk = sessions[idx:idx + chunk_size]
         chunks += 1
-        write_js_file(os.path.join(out_dir, 'data_%03d.js' % chunks), chunk)
+        file_name = 'data_%03d.js' % chunks
+        write_js_file(os.path.join(out_dir, file_name), [build_conversation(s) for s in chunk])
+        for session in chunk:
+            chats_index[session.get('id')] = index_entry(file_name, session)
 
-    print('Чатов: %d, чанков: %d (размер %d) -> %s' % (
-        len(conversations), chunks, chunk_size, rel_path(out_dir)))
+    save_index(out_dir, chats_index, chunk_size)
+    print('Полная пересборка: чатов: %d, чанков: %d (размер %d) -> %s' % (
+        len(sessions), chunks, chunk_size, rel_path(out_dir)))
     if removed:
-        print('Удалены устаревшие чанки: %d' % removed)
+        print('Удалены прежние файлы: %d' % removed)
+    return 0
+
+
+def cmd_export(args):
+    data_dir = os.path.join(script_dir, args.data_dir)
+    out_dir = os.path.join(script_dir, args.out)
+    active = collect_active_sessions(data_dir)
+    if active is None:
+        print('Ошибка: в %s нет архивов (*.zip)' % rel_path(data_dir), file=sys.stderr)
+        return 1
+
+    sessions = [v[1] for v in active.values()]
+    sessions.sort(key=lambda s: (s.get('inserted_at') or '', s.get('id') or ''), reverse=True)
+    chunk_size = max(1, int(args.chunk_size or 1))
+    os.makedirs(out_dir, exist_ok=True)
+
+    # Индекса нет или просили --rebuild -> полная пересборка
+    index = None if args.rebuild else load_index(out_dir)
+    if index is None:
+        return export_full(out_dir, sessions, chunk_size)
+
+    chats_index = dict(index.get('chats') or {})
+    new_sessions = []
+    updated_sessions = []
+    unchanged = 0
+    for session in sessions:
+        sid = session.get('id')
+        entry = chats_index.get(sid)
+        current_hash = content_hash(session.get('messages') or [])
+        if entry is None:
+            new_sessions.append(session)
+        elif entry.get('content_hash') != current_hash:
+            updated_sessions.append(session)
+        else:
+            unchanged += 1
+
+    next_number = max_chunk_number(out_dir) + 1
+    new_chunks = 0
+
+    for idx in range(0, len(new_sessions), chunk_size):
+        chunk = new_sessions[idx:idx + chunk_size]
+        file_name = 'data_%03d.js' % next_number
+        next_number += 1
+        new_chunks += 1
+        write_js_file(os.path.join(out_dir, file_name), [build_conversation(s) for s in chunk])
+        for session in chunk:
+            chats_index[session.get('id')] = index_entry(file_name, session)
+
+    for session in updated_sessions:
+        sid = session.get('id')
+        entry = chats_index.get(sid) or {}
+        file_name = entry.get('file')
+        conversation = build_conversation(session)
+        target = os.path.join(out_dir, file_name) if file_name else None
+        if target and os.path.isfile(target):
+            replace_conversation_in_chunk(target, conversation)
+        else:
+            file_name = 'data_%03d.js' % next_number
+            next_number += 1
+            new_chunks += 1
+            write_js_file(os.path.join(out_dir, file_name), [conversation])
+        chats_index[sid] = index_entry(file_name, session)
+
+    save_index(out_dir, chats_index, chunk_size)
+    print('Инкрементально: новых: %d, обновлено: %d, без изменений: %d (новых чанков: %d) -> %s' % (
+        len(new_sessions), len(updated_sessions), unchanged, new_chunks, rel_path(out_dir)))
+    if new_sessions:
+        print('Новые чаты:')
+        for session in new_sessions:
+            print('  + %s — %s' % (session.get('id'), session.get('title') or 'Без названия'))
+    if updated_sessions:
+        print('Обновлённые чаты:')
+        for session in updated_sessions:
+            print('  ~ %s — %s' % (session.get('id'), session.get('title') or 'Без названия'))
     return 0
 
 
@@ -615,6 +764,8 @@ def main(argv=None):
                               help='каталог для чанков (по умолчанию %s)' % DEFAULT_CHANKS_DIR)
     export_parser.add_argument('--chunk-size', type=int, default=1,
                               help='сколько чатов в одном чанке (по умолчанию 1)')
+    export_parser.add_argument('--rebuild', action='store_true',
+                              help='полная пересборка: удалить прежние data_*.js и index.json')
 
     args = parser.parse_args(argv)
     if args.command == 'scan':

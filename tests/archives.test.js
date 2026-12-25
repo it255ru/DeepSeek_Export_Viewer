@@ -152,6 +152,42 @@ function chatG() {
   return session(ID_G, 'Чат G', AT, AT, [m1, assistantMsg(2, AT, [{ type: 'RESPONSE', content: 'принял' }])]);
 }
 
+// ---- фикстуры для P1-19 (инкрементальный export) ----
+
+const ID_H = '99999999-9999-4999-8999-999999999999';
+const ARCH3 = 'deepseek_data-2026-12-26.zip';
+
+function chatH() {
+  return session(ID_H, 'Чат H', '2026-12-26T10:00:00.000Z', '2026-12-26T10:00:05.000Z', [
+    userMsg(1, 'новый вопрос', '2026-12-26T10:00:00.000Z'),
+    assistantMsg(2, '2026-12-26T10:00:05.000Z', [{ type: 'RESPONSE', content: 'новый ответ' }])
+  ]);
+}
+
+// Чат B, дописанный ещё на 2 сообщения (6 всего) — для проверки обновления (extended).
+function chatB6() {
+  return session(ID_B, 'Чат B', '2026-11-02T10:00:00.000Z', '2026-12-27T09:00:05.000Z', [
+    userMsg(1, 'вопрос 1', '2026-11-02T10:00:00.000Z'),
+    assistantMsg(2, '2026-11-02T10:00:05.000Z', [{ type: 'RESPONSE', content: 'ответ 1' }]),
+    userMsg(3, 'вопрос 2', '2026-12-01T09:00:00.000Z'),
+    assistantMsg(4, '2026-12-01T09:00:05.000Z', [{ type: 'RESPONSE', content: 'ответ 2' }]),
+    userMsg(5, 'вопрос 3', '2026-12-27T09:00:00.000Z'),
+    assistantMsg(6, '2026-12-27T09:00:05.000Z', [{ type: 'RESPONSE', content: 'ответ 3' }])
+  ]);
+}
+
+function readIndex(dir) {
+  return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'chanks', 'index.json'), 'utf8'));
+}
+
+function sha256Dir(chanksDir) {
+  const out = {};
+  for (const f of fs.readdirSync(chanksDir).filter(x => /^data_\d+\.js$/.test(x)).sort()) {
+    out[f] = sha256File(path.join(chanksDir, f));
+  }
+  return out;
+}
+
 function sha256File(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
@@ -559,7 +595,7 @@ module.exports = [
         fs.mkdirSync(chanks, { recursive: true });
         fs.writeFileSync(path.join(chanks, 'data_999.js'), 'var jsonData = [];\n');
         runArchives(dir, ['export']);
-        const files = fs.readdirSync(chanks).sort();
+        const files = fs.readdirSync(chanks).filter(f => /^data_\d+\.js$/.test(f)).sort();
         assert.strictEqual(files.indexOf('data_999.js'), -1, 'устаревший data_999.js не удалён');
         assert.strictEqual(files.length, 8, 'ожидалось 8 чанков: ' + files.join(', '));
         assert.deepStrictEqual(
@@ -587,6 +623,143 @@ module.exports = [
         assert.deepStrictEqual(messages.map(m => m.author), ['user', 'ChatGPT']);
         assert.deepStrictEqual(messages.map(m => m.parts[0].text), ['привет', 'ответ']);
         assert.strictEqual(messages[0].inserted_at, AT);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-19a',
+    name: 'export пишет index.json: 8 чатов, file, content_hash, updated_at, message_count',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const index = readIndex(dir);
+        assert.strictEqual(index.schema, 1);
+        assert.strictEqual(index.chunk_size, 1);
+        const ids = Object.keys(index.chats);
+        assert.strictEqual(ids.length, 8, 'в индексе должно быть 8 чатов: ' + ids.join(', '));
+        for (const id of ids) {
+          const e = index.chats[id];
+          assert.ok(/^data_\d+\.js$/.test(e.file), 'нет file у ' + id + ': ' + JSON.stringify(e));
+          assert.ok(/^sha256:[0-9a-f]{64}$/.test(e.content_hash), 'нет content_hash у ' + id);
+          assert.ok(e.updated_at, 'нет updated_at у ' + id);
+          assert.strictEqual(typeof e.message_count, 'number', 'нет message_count у ' + id);
+        }
+        assert.strictEqual(index.chats[ID_B].message_count, 4);
+        assert.strictEqual(readChunks(dir).length, 8);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-19b',
+    name: 'новый архив → export добавляет только новый чат (data_009.js), старые файлы не тронуты',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chanks = path.join(dir, 'data', 'chanks');
+        const before = sha256Dir(chanks);
+
+        buildArchive(path.join(dir, 'data'), ARCH3, [chatA('SIG-3', 3.5, 130), chatH()], []);
+
+        const out = runArchives(dir, ['export']);
+        assert.ok(/новых: 1/.test(out), 'в выводе нет «новых: 1»:\n' + out);
+        assert.ok(/обновлено: 0/.test(out), 'в выводе нет «обновлено: 0»:\n' + out);
+        assert.ok(out.indexOf(ID_H) !== -1, 'новый чат не показан в выводе:\n' + out);
+
+        const chunks = readChunks(dir);
+        assert.deepStrictEqual(chunks.map(c => c.file), [
+          'data_001.js', 'data_002.js', 'data_003.js', 'data_004.js',
+          'data_005.js', 'data_006.js', 'data_007.js', 'data_008.js', 'data_009.js'
+        ]);
+        assert.deepStrictEqual(chunks[8].data.map(c => c.id), [ID_H]);
+        assert.strictEqual(chunks[8].data[0].title, 'Чат H');
+
+        const after = sha256Dir(chanks);
+        for (const f of Object.keys(before)) {
+          assert.strictEqual(after[f], before[f], 'старый файл ' + f + ' изменился');
+        }
+
+        const index = readIndex(dir);
+        assert.strictEqual(Object.keys(index.chats).length, 9);
+        assert.strictEqual(index.chats[ID_H].file, 'data_009.js');
+
+        const { api } = loadApp();
+        const parsed = api.parseChunkContent(chunks[8].text);
+        const msgs = api.getConversationMessages(parsed.data[0]);
+        assert.deepStrictEqual(msgs.map(m => m.parts[0].text), ['новый вопрос', 'новый ответ']);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-19c',
+    name: 'дописанный чат → обновляется только его файл, индекс обновляется',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chanks = path.join(dir, 'data', 'chanks');
+        const before = sha256Dir(chanks);
+
+        buildArchive(path.join(dir, 'data'), ARCH3, [chatB6()], []);
+
+        const out = runArchives(dir, ['export']);
+        assert.ok(/новых: 0/.test(out), 'ожидалось «новых: 0»:\n' + out);
+        assert.ok(/обновлено: 1/.test(out), 'ожидалось «обновлено: 1»:\n' + out);
+
+        const after = sha256Dir(chanks);
+        const changed = Object.keys(before).filter(f => after[f] !== before[f]);
+        assert.deepStrictEqual(changed, ['data_003.js'], 'должен измениться только файл чата B');
+        assert.strictEqual(Object.keys(after).length, 8, 'новых файлов быть не должно');
+
+        const chunks = readChunks(dir);
+        const conv = findChunkByChatId(chunks, ID_B).data[0];
+        assert.strictEqual(conv.updated_at, '2026-12-27T09:00:05.000Z');
+        const nodeIds = Object.keys(conv.mapping).filter(k => k !== 'root').sort();
+        assert.deepStrictEqual(nodeIds, ['1', '2', '3', '4', '5', '6']);
+        assert.strictEqual(conv.mapping['6'].message.fragments[0].content, 'ответ 3');
+
+        const index = readIndex(dir);
+        assert.strictEqual(index.chats[ID_B].message_count, 6);
+        assert.strictEqual(index.chats[ID_B].updated_at, '2026-12-27T09:00:05.000Z');
+        assert.strictEqual(index.chats[ID_B].file, 'data_003.js');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-19d',
+    name: 'export --rebuild пересобирает всё: лишние чанки и чаты удаляются',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const dataDir = path.join(dir, 'data');
+        buildArchive(dataDir, ARCH3, [chatH()], []);
+        runArchives(dir, ['export']);
+        assert.strictEqual(readChunks(dir).length, 9);
+
+        fs.unlinkSync(path.join(dataDir, ARCH3));
+        const out = runArchives(dir, ['export', '--rebuild']);
+        assert.ok(/Полная пересборка/.test(out), 'в выводе нет «Полная пересборка»:\n' + out);
+
+        const chunks = readChunks(dir);
+        assert.deepStrictEqual(chunks.map(c => c.file), [
+          'data_001.js', 'data_002.js', 'data_003.js', 'data_004.js',
+          'data_005.js', 'data_006.js', 'data_007.js', 'data_008.js'
+        ]);
+        assert.ok(chunks.every(c => c.data.every(x => x.id !== ID_H)), 'чат H остался после rebuild');
+        assert.strictEqual(Object.keys(readIndex(dir).chats).length, 8);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-19e',
+    name: 'повторный export без изменений ничего не пишет',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chanks = path.join(dir, 'data', 'chanks');
+        const before = sha256Dir(chanks);
+        const out = runArchives(dir, ['export']);
+        assert.ok(/новых: 0/.test(out) && /обновлено: 0/.test(out), 'ожидалось 0/0:\n' + out);
+        assert.ok(/без изменений: 8/.test(out), 'ожидалось «без изменений: 8»:\n' + out);
+        assert.deepStrictEqual(sha256Dir(chanks), before, 'файлы чанков изменились');
       });
     }
   }

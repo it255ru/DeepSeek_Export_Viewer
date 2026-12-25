@@ -46,7 +46,8 @@ python3 convert.py --chunk-size 1
 ```bash
 python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
 python3 archives.py duplicates  # -> data/meta/duplicates.md
-python3 archives.py export      # -> data/chanks/data_###.js (чанки для вьюера)
+python3 archives.py export      # -> data/chanks/data_###.js + index.json (инкрементально)
+python3 archives.py export --rebuild   # полная пересборка
 ```
 
 Красные тесты — это открытые issue (см. `issues/README.md`). Зелёные `guard-*` — уже
