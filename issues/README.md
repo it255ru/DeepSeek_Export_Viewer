@@ -50,7 +50,7 @@
 |---|---|---|---|---|---|
 | 01 | [issue-p0-01-markdown-lists-as-yaml.md](issue-p0-01-markdown-lists-as-yaml.md) | [#1](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/1) | Markdown-списки через `-` рендерились как YAML-код-блок | `issue-p0-01`, `issue-p0-01b` | 25.12.2026, `c14a502` |
 | 15 | [issue-p1-15-convert-data-dir-defaults.md](issue-p1-15-convert-data-dir-defaults.md) | [#15](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/15) | `convert.py` по умолчанию работает с `data/` (`data/conversations.json` → `data/data.js` + `data/chanks`) | `issue-p1-15`, `issue-p1-15b`, `issue-p1-15c`, `issue-p1-15d` | 25.12.2026, `6060390` |
-| 16 | [issue-p1-16-archives-metadata-duplicates.md](issue-p1-16-archives-metadata-duplicates.md) | [#16](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/16) | `archives.py`: метаданные архивов из `data/` и поиск дублей чатов (ADR-0001) | `issue-p1-16a` … `issue-p1-16i` | 25.12.2026 |
+| 16 | [issue-p1-16-archives-metadata-duplicates.md](issue-p1-16-archives-metadata-duplicates.md) | [#16](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/16) | `archives.py`: метаданные архивов из `data/` и поиск дублей чатов (ADR-0001) | `issue-p1-16a` … `issue-p1-16i` | 25.12.2026, `35467bd` |
 
 ## Статус на 25.12.2026
 
