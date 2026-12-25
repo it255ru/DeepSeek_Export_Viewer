@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#19](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/19) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `536edae` |
 | Важность | **P1** — удобство/производительность работы с новыми архивами |
 | Компонент | `archives.py`: `cmd_export()`, `index.json` в `data/chanks/`; тесты `tests/archives.test.js` |
 | Решение | вариант **A** (согласовано 2026-12-25): инкрементальный `export` + `--rebuild` |
