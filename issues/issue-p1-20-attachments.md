@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#20](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/20) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `6decf92` |
 | Важность | **P1** — просмотр диалогов с изображениями |
 | Компонент | `archives.py` (`export`: копирование `*_files/*`, markdown-ссылки в чанках), `data.html` (кликабельные изображения) |
 | Тесты | `tests/archives.test.js` → `issue-p1-20a` … `issue-p1-20e`; `tests/parsers.test.js` → `issue-p1-20f` (сейчас красные) |
