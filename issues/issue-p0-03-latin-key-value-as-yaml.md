@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#3](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/3) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P0** — ломает отображение диалогов |
 | Компонент | `data.html`: `isYamlLine()` (стр. 1203–1221), `extractYamlBlocks()` (1224–1330) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-03` |

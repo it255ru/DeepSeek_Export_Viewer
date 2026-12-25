@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#7](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/7) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P0** — ломает отображение диалогов (заявленная в docs поддержка bash не работает) |
 | Компонент | `data.html`: `extractBashScripts()` (стр. 1502–1607), `isBashLine()` (1465–1499) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-07` |

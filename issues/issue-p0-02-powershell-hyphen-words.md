@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#2](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/2) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P0** — ломает отображение диалогов |
 | Компонент | `data.html`: `isPowerShellLine()` (стр. 1333–1359), `extractPowerShellBlocks()` (1362–1462), `processTextWithDiagrams()` (1610) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-02` |

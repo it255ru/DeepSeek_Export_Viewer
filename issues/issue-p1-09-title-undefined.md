@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#9](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/9) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P1** — интерфейс |
 | Компонент | `data.html`: `renderConversation()` (стр. 2245–2285, строка 2249) |
 | Тесты | `tests/ui.test.js` → `issue-p1-09` |

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#11](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/11) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P1** — производительность/корректность DOM |
 | Компонент | `data.html`: `renderConversation()` (стр. 2245–2285, строка 2283) |
 | Тесты | `tests/ui.test.js` → `issue-p1-11` |

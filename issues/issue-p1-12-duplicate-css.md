@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#12](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/12) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P1** — поддерживаемость CSS |
 | Компонент | `data.html`: блок `<style>` (стр. 6–648) |
 | Тесты | `tests/ui.test.js` → `issue-p1-12` |

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#13](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/13) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P1** — экспорт данных |
 | Компонент | `data.html`: `escapeMd()` (стр. 2434–2437), используется в `chunkToMarkdown()` (2456) и `conversationToMarkdown()` (2498) |
 | Тесты | `tests/ui.test.js` → `issue-p1-13` |

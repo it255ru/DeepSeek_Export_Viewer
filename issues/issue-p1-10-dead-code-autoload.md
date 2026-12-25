@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#10](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/10) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P1** — поддерживаемость / незавершённая функция |
 | Компонент | `data.html`: `discoverChunks()` (2223), `buildSidebarFromIndexes()` (2041), `loadChunkMetaByIndex()` (1994), `enforceChunkWindow()` (2328), `removeChunkFromDom()` (2317), `downloadCurrentChunkZip()` (2507), `buildChunkUrls()` (2149), `chunksDir` (1852, 2153–2177), `localStorage.getItem('chunksDir')` (2622) |
 | Тесты | `tests/ui.test.js` → `issue-p1-10` |

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/14) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `5ea0f93` |
 | Важность | **P1** — интерфейс/UX |
 | Компонент | `data.html`: `buildSidebarList()` (стр. 1891–1924), `filterSidebar()` (1938–1967), `handleChunkFileList()` (2376) |
 | Тесты | `tests/ui.test.js` → `issue-p1-14` |
