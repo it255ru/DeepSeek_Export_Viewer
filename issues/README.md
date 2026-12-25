@@ -43,12 +43,13 @@
 | № | GitHub | Суть | Тесты (остаются как регрессионные) | Закрыт |
 |---|---|---|---|---|
 | 01 | [#1](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/1) | Markdown-списки через `-` рендерились как YAML-код-блок | `issue-p0-01`, `issue-p0-01b` | 25.12.2026, `c14a502` |
+| 15 | [#15](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/15) | `convert.py` по умолчанию работает с `data/` (`data/conversations.json` → `data/data.js` + `data/chanks`) | `issue-p1-15`, `issue-p1-15b`, `issue-p1-15c`, `issue-p1-15d` | 25.12.2026 |
 
 ## Статус на 25.12.2026
 
-Открыты 13 issue (P0: 02–07, P1: 08–14): `node tests/run-tests.js` → 12 passed, 13 failed
-(10 guard-тестов + 2 приёмочных теста P0-01 зелёные, 13 тестов открытых issue красные).
-Закрыт 1 issue (P0-01).
+Открыты 13 issue (P0: 02–07, P1: 08–14): `node tests/run-tests.js` → 18 passed, 13 failed
+(10 guard-тестов, 4 теста P0-01, 4 теста P1-15 и `guard-convert-explicit-args` зелёные,
+13 тестов открытых issue красные). Закрыто 2 issue (P0-01, P1-15).
 
 Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
 (метки `P0` — #1–#7, `P1` — #8–#14). Локальные файлы в `issues/` — источник правды

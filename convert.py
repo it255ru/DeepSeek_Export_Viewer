@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """
-Конвертер JSON в data.js и чанки.
+Конвертер экспорта DeepSeek в data.js и чанки data_###.js.
+
+По умолчанию читает data/conversations.json, пишет data/data.js и чанки в data/chanks.
 Запуск:
   python convert.py
-  python convert.py --chunk-size 500 --chunks-dir chunks
+  python convert.py --chunk-size 1
+  python convert.py --input conversations.json --output data.js --chunks-dir chanks
 """
 
 import json
@@ -13,12 +16,23 @@ import argparse
 # Получаем путь к директории скрипта
 script_dir = os.path.dirname(os.path.abspath(__file__))
 
-DEFAULT_JSON = 'conversations.json'
-DEFAULT_JS = 'data.js'
-DEFAULT_CHUNKS_DIR = 'chanks'
+# Рабочая папка по умолчанию — data/ (её содержимое не коммитится, см. .gitignore)
+DEFAULT_JSON = os.path.join('data', 'conversations.json')
+DEFAULT_JS = os.path.join('data', 'data.js')
+DEFAULT_CHUNKS_DIR = os.path.join('data', 'chanks')
 DEFAULT_CHUNK_SIZE = 50
 
+def rel_path(path):
+    """Путь относительно каталога скрипта — для читаемых сообщений."""
+    try:
+        return os.path.relpath(path, script_dir)
+    except ValueError:
+        return path
+
 def write_js_file(output_path, data):
+    parent = os.path.dirname(output_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     json_str = json.dumps(data, ensure_ascii=False, indent=4)
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(f'var jsonData = {json_str};\n')
@@ -48,7 +62,7 @@ def sort_conversations(data):
 
 def convert(json_path, js_path, chunk_size, chunks_dir):
     if not os.path.exists(json_path):
-        print(f'Ошибка: файл {json_path} не найден')
+        print(f'Ошибка: файл {rel_path(json_path)} не найден')
         return False
     
     try:
@@ -68,9 +82,9 @@ def convert(json_path, js_path, chunk_size, chunks_dir):
         # Записываем чанки, если нужно
         chunks_written = write_chunks(chunks_dir, data, chunk_size)
 
-        print(f'Успешно: {json_path} -> {js_path}')
+        print(f'Успешно: {rel_path(json_path)} -> {rel_path(js_path)}')
         if chunk_size > 0:
-            print(f'Чанки: {chunks_written} файлов в {chunks_dir} (размер {chunk_size})')
+            print(f'Чанки: {chunks_written} файлов в {rel_path(chunks_dir)} (размер {chunk_size})')
         return True
         
     except json.JSONDecodeError as e:

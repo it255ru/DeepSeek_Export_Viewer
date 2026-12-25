@@ -20,8 +20,8 @@ images/, README.md, docs.md, CHANGELOG.md, LICENSE
 ## Запуск и проверка
 
 ```bash
-# приложение
-python3 convert.py --chunk-size 1 --chunks-dir chanks   # нужен conversations.json рядом
+# приложение (по умолчанию: data/conversations.json -> data/data.js + data/chanks)
+python3 convert.py --chunk-size 1
 # открыть data.html в браузере (Chromium; для папки используется webkitdirectory)
 
 # тесты (Node >= 18, проверено на v20.20.2)
@@ -36,7 +36,7 @@ node tests/run-tests.js guard-       # только регрессионные
 
 ```bash
 unzip -o data/<архив>.zip conversations.json -d data/
-python3 convert.py --input data/conversations.json --chunk-size 1 --chunks-dir data/chanks
+python3 convert.py --chunk-size 1
 ```
 
 Красные тесты — это открытые issue (см. `issues/README.md`). Зелёные `guard-*` — уже
@@ -65,8 +65,10 @@ CI: `.github/workflows/tests.yml` (GitHub Actions, Node 20, `push`/`pull_request
    комментарии и весь UI-текст — на русском. Не переводить существующие сообщения на английский.
 4. **Формат данных неизменен:** чанк — это файл с `var jsonData = [...];`, массив диалогов;
    `convert.py` сохраняет CLI (`--input`, `--output`, `--chunk-size`, `--chunks-dir`), имена
-   `data_###.js` и сортировку «новые сначала». Любое изменение CLI → обновить `README.md`
-   и `docs.md` в той же правке.
+   `data_###.js` и сортировку «новые сначала». Значения по умолчанию — внутри `data/`
+   (`data/conversations.json`, `data/data.js`, `data/chanks`); недостающие каталоги для
+   `--output` и `--chunks-dir` создаются автоматически. Любое изменение CLI или дефолтов →
+   обновить `README.md` и `docs.md` в той же правке.
 5. **Обратная совместимость:** старые чанки, сконвертированные прежними версиями, должны
    открываться; формат `conversations.json` не менять.
 6. **DOM-идентификаторы и разметка:** не удалять/не переименовывать существующие `id`

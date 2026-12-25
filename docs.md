@@ -24,9 +24,13 @@
 в небольшие файлы `data_###.js`. Благодаря этому интерфейс загружает данные
 порциями, быстрее открывается и стабильнее работает в браузере.
 
+Рабочая папка по умолчанию — `data/` (её содержимое не коммитится): вход
+`data/conversations.json`, выход `data/data.js`, чанки `data/chanks/`.
+Недостающие каталоги создаются автоматически.
+
 Рекомендация: использовать `--chunk-size 1`, чтобы каждый файл содержал один диалог.
 Так список в сайдбаре работает быстро и открытие диалога почти мгновенное.
-Параметр `--output data.js` можно не использовать, если нет задачи грузить
+Параметр `--output` можно не использовать, если нет задачи грузить
 весь экспорт одним файлом в интерфейс.
 
 Логика чанков: весь массив диалогов делится на группы по `N` элементов и каждая
@@ -36,17 +40,17 @@
 ### Примеры запуска `convert.py`
 
 ```shell
-# Базовый запуск (использует conversations.json и пишет data.js + чанки)
-python convert.py
+# Базовый запуск: читает data/conversations.json, пишет data/data.js и чанки в data/chanks
+python3 convert.py
 
-# Указать вход/выход и размер чанка
-python convert.py --input conversations.json --output data.js --chunk-size 50
+# Рекомендованный режим: по одному диалогу в файле (data/chanks/data_###.js)
+python3 convert.py --chunk-size 1
 
-# Рекомендованный режим: по одному диалогу в файле
-python convert.py --chunk-size 1 --chunks-dir chanks
+# Указать вход/выход и размер чанка (пути — относительно каталога скрипта)
+python3 convert.py --input conversations.json --output data.js --chunk-size 50
 
 # Писать чанки в другую папку
-python convert.py --chunk-size 100 --chunks-dir chanks
+python3 convert.py --chunk-size 100 --chunks-dir chanks
 ```
 
 ## Загрузка данных
