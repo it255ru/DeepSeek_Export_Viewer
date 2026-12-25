@@ -44,6 +44,11 @@
   (по умолчанию `data/chanks`). Прогон на реальных архивах: 290 чатов → 290 чанков (53 МБ),
   чанки читаются вьюером. Тесты `tests/archives.test.js` (`issue-p1-17a` … `issue-p1-17g`,
   включая интеграцию с `data.html`) зелёные.
+- `README.md` переписан: указана поддерживаемая версия DeepSeek (**DeepSeek-V4.1-Flash-1214**,
+  декабрь 2026, формат `export_format_version: 3`; старый `conversations.json` — через
+  `convert.py`), добавлены быстрый старт, инструкция по вьюеру, работа с новым архивом
+  (инкрементальный `export`), формат выгрузки, команды `archives.py`, структура проекта,
+  тесты, ограничения и документация. Версия уточнена также в `docs.md` и ADR-0001.
 - `README.md`, `docs.md`, `AGENTS.md`, ADR-0001 (Follow-up): описание `archives.py export`.
 - **P1-19 / issue #19:** инкрементальный `export`: рядом с чанками ведётся `data/chanks/index.json`
   (`id` → файл, `content_hash`, `updated_at`, `message_count`). Первый запуск / `--rebuild` —

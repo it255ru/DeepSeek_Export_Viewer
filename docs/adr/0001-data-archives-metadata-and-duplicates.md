@@ -37,10 +37,10 @@ chat_sessions/<uuid>_files/<file_id>_<name> вложение (в текущих 
 ```
 
 > **Терминология «v3/v4».** `export_format_version: 3` в `manifest.json` — это версия **формата
-> экспорта**, а не версия продукта. Сама выгрузка, вероятно, сделана из веб-версии DeepSeek v4,
-> тогда как `convert.py`/`data.html` рассчитаны на ещё более старый формат выгрузки
-> (`conversations.json` + `mapping`/`node.message.fragments`). Ниже «v3» означает
-> «формат экспорта v3» (значение `export_format_version` из `manifest.json`).
+> экспорта**, а не версия продукта. Проверенные выгрузки сделаны из **DeepSeek-V4.1-Flash-1214**
+> (декабрь 2026; веб-версия, приложение, API), тогда как `convert.py`/`data.html` рассчитаны
+> на ещё более старый формат выгрузки (`conversations.json` + `mapping`/`node.message.fragments`).
+> Ниже «v3» означает «формат экспорта v3» (значение `export_format_version` из `manifest.json`).
 
 Схема сессии `chat_sessions/<uuid>.json`:
 

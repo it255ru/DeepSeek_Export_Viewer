@@ -1,107 +1,226 @@
 # DeepSeek Export Viewer
 
-Инструмент для чтения экспортированных данных из DeepSeek V3.
+Локальный просмотрщик экспортированных диалогов DeepSeek: метаданные архивов, поиск дублей
+чатов, экспорт в чанки для браузерного вьюера и чтение истории в удобном интерфейсе.
 
 ![Интерфейс](images/image.png)
 
-Проект предназначен для локального просмотра истории диалогов в удобном интерфейсе:
-- загрузка чанков `data_###.js` из выбранной папки;
-- боковой список диалогов с поиском и группировкой по датам;
-- корректный рендеринг Markdown и подсветка кода;
-- экспорт текущего чанка в Markdown и всех чанков в ZIP.
+## Поддерживаемая версия DeepSeek
 
-Архивы выгрузки DeepSeek складывайте в каталог `data/` — всё его содержимое исключено
-из git (`.gitignore`), в репозитории остаётся только `data/.gitkeep`.
+| | |
+|---|---|
+| Проверено на выгрузках | **DeepSeek-V4.1-Flash-1214** (декабрь 2026; веб-версия, приложение, API) |
+| Формат архива | `export_format_version: 3`: `manifest.json`, `user.json`, `chat_sessions/<uuid>.json`, вложения `*_files/` |
+| Старый формат | `conversations.json` (массив диалогов с `mapping`) — через `convert.py` |
 
-Основной файл интерфейса: `data.html`.
+Архивы выгрузки складывайте в каталог `data/` — всё его содержимое исключено из git
+(`.gitignore`), в репозитории остаётся только `data/.gitkeep`.
 
-Перед использованием веб‑интерфейса `data.html`, выполните экспорт из Deepseek ваши диалоги.
-В архиве найдете файл `conversations.json`. Распакуйте его в каталог `data/` — `convert.py`
-по умолчанию ищет `data/conversations.json` и складывает чанки в `data/chanks`.
-Этот файл `conversations.json` нужно сначала разделить на чанки (диалоги в *.js) при помощи `convert.py`, и только затем открывать `data.html`.
-После открытия `data.html` используйте кнопки "Открыть" если надо указать каталог или "Файлы" если надо загрузить только некоторые чанки.
+## Возможности
 
-## Зачем нужен `convert.py`
+- `archives.py` — метаданные архивов (`scan`), отчёт по дублям (`duplicates`), экспорт чатов
+  в чанки для вьюера (`export`; повторный запуск инкрементальный — добавляет только новые чаты
+  из нового архива);
+- `data.html` — локальный вьюер: список диалогов с поиском и группировкой по датам,
+  рендеринг Markdown, подсветка кода (Prism), ASCII-диаграммы, экспорт в Markdown и ZIP;
+- `convert.py` — поддержка старого экспорта `conversations.json`.
 
-`convert.py` преобразует исходный экспорт `conversations.json` в формат `data_###.js`,
-который удобен для поэтапной загрузки в браузере. Это уменьшает время открытия
-страницы и позволяет работать с большими экспортами без перегрузки памяти.
+## Требования
 
-Пути по умолчанию (относительно каталога скрипта): вход — `data/conversations.json`,
-выход — `data/data.js`, чанки — `data/chanks/`. Недостающие каталоги создаются
-автоматически. Явные `--input`, `--output`, `--chunks-dir` работают как раньше.
+- Python 3.8+ (проверено на 3.10) — `archives.py`/`convert.py`, только stdlib;
+- браузер: Chrome/Chromium (кнопка «📂 Открыть» — выбор папки) или Firefox (кнопка «🧩 Файлы»);
+- Node.js 18+ (проверено на 20) — только для запуска тестов;
+- интернет при открытии `data.html` — для Prism и JSZip (cdnjs). Без него просмотр и экспорт
+  в Markdown работают, подсветка кода и ZIP — нет.
 
-Рекомендуется конвертировать с `--chunk-size 1`, чтобы каждый диалог был отдельным
-чанком и быстро открывался через список. Параметр `--output` можно не
-использовать, если нет планов загружать весь экспорт одним файлом.
+## Быстрый старт
 
-Логика чанков простая: исходный массив диалогов делится на группы по `N` элементов,
-каждая группа сохраняется в отдельный файл `data_###.js`. При `--chunk-size 1`
-каждый файл содержит ровно один диалог.
+1. Положите zip-архив выгрузки DeepSeek в `data/` (например `deepseek_data-2026-12-25.zip`).
+2. Соберите метаданные и отчёт по дублям:
 
-## Примеры запуска `convert.py`
+   ```bash
+   python3 archives.py scan
+   python3 archives.py duplicates
+   ```
 
-```shell
-# Базовый запуск: читает data/conversations.json, пишет data/data.js и чанки в data/chanks
-python3 convert.py
+3. Выгрузите чаты в чанки для просмотра:
 
-# Рекомендованный режим: по одному диалогу в файле (data/chanks/data_###.js)
-python3 convert.py --chunk-size 1
+   ```bash
+   python3 archives.py export
+   ```
 
-# Указать вход/выход и размер чанка (пути — относительно каталога скрипта)
-python3 convert.py --input conversations.json --output data.js --chunk-size 50
+4. Откройте `data.html` (`xdg-open data.html`) → «📂 Открыть» → выберите папку `data/chanks`.
+   В Firefox: «🧩 Файлы» → зайти в `data/chanks` → `Ctrl+A` → «Открыть».
 
-# Писать чанки в другую папку
-python3 convert.py --chunk-size 100 --chunks-dir chanks
+Ожидаемый вывод на двух архивах из `data/`:
+
+```text
+$ python3 archives.py scan
+  deepseek_data-2026-11-24.zip: сессий 271, сообщений 7986
+  deepseek_data-2026-12-25.zip: сессий 290, сообщений 8693
+Уникальных чатов: 290 (duplicate: 270, extended: 1, unique: 19)
+$ python3 archives.py duplicates
+  duplicate: 270, extended: 1, conflict: 0, content-copy: 0, unique: 19
+$ python3 archives.py export
+Полная пересборка: чатов: 290, чанков: 290 (размер 1) -> data/chanks
 ```
 
-## Архивы выгрузки в `data/` и метаданные (`archives.py`)
+## Как пользоваться вьюером (`data.html`)
 
-Архивы выгрузки DeepSeek (`deepseek_data-YYYY-MM-DD.zip`, формат `export_format_version: 3`:
-`manifest.json`, `user.json`, `chat_sessions/<uuid>.json`, вложения `*_files/`) складываются
-в `data/` — каталог целиком в `.gitignore`. Читать их можно без распаковки:
+- **Загрузка.** «📂 Открыть» — выбрать папку с чанками `data_###.js` (Chrome/Chromium);
+  «🧩 Файлы» — выбрать отдельные `data_*.js` (работает и в Firefox). После выбора строится
+  список диалогов, в сайдбаре виден прогресс и статус.
+- **Сайдбар.** Диалоги сгруппированы по датам (`DD.MM.YYYY`), новые сверху. Поиск по
+  заголовкам фильтрует список (пустые группы скрываются), фильтр сохраняется при повторной
+  загрузке списка.
+- **Диалог.** Клик по пункту списка открывает переписку: сообщения `User`/`Assistant`,
+  время сообщения, плашка «Конец диалога». Поддерживаются Markdown (заголовки, таблицы,
+  списки, цитаты, ссылки, код), авто-определение и подсветка кода (Python, Bash, YAML,
+  PowerShell и др.), ASCII-диаграммы, вложения — строкой `_Вложения: файл1, файл2_`.
+- **Экспорт** (меню «⬇ Экспорт»):
+  - «В Obsidian» — текущий чанк в Markdown (`chunk_<N>.md`);
+  - «Все чанки в zip» — все диалоги отдельными `.md`-файлами в `all_chunks.zip`.
+- **Кнопка «↑»** появляется при прокрутке и возвращает к началу.
 
-```shell
-# метаданные архивов и чатов -> data/meta/archives.json, data/meta/chats.jsonl
+## Новый архив: добор только новых чатов
+
+Положите новый `deepseek_data-YYYY-MM-DD.zip` в `data/` и повторите:
+
+```bash
 python3 archives.py scan
-
-# отчёт по дублям -> data/meta/duplicates.md
 python3 archives.py duplicates
-
-# экспорт чатов в чанки для просмотра во вьюере -> data/chanks/data_###.js (+ index.json)
 python3 archives.py export
+```
 
-# полная пересборка (удалить прежние чанки и index.json)
-python3 archives.py export --rebuild
+`export` ведёт `data/chanks/index.json` и при повторном запуске работает инкрементально:
+новые чаты пишутся новыми файлами (`data_291.js`…), дописанные (`extended`) обновляются
+в своём файле, остальные не переписываются:
 
-# явные пути / размер чанка
+```text
+Инкрементально: новых: 19, обновлено: 1, без изменений: 270 (новых чанков: 19) -> data/chanks
+Новые чаты:
+  + <id> — <название>
+Обновлённые чаты:
+  ~ <id> — <название>
+```
+
+Полная пересборка (удалить прежние `data_*.js` и `index.json`, собрать всё заново) —
+`python3 archives.py export --rebuild`.
+
+## Формат выгрузки DeepSeek-V4.1-Flash-1214 (`export_format_version: 3`)
+
+```
+deepseek_data-YYYY-MM-DD.zip
+├── manifest.json                          {"export_format_version": 3}
+├── user.json                              user_id, email (замаскирован), oauth_profiles
+├── chat_sessions/<uuid>.json              один чат: id, title, pinned, inserted_at,
+│                                          updated_at, messages[]
+└── chat_sessions/<uuid>_files/<id>_<name> вложения (экспортируются только изображения)
+```
+
+Сообщение: `id`, `parent_id`, `role` (`USER`/`ASSISTANT`), `status`, `thinking_enabled`,
+`search_enabled`, `accumulated_token_usage`, `inserted_at`, `fragments[]`.
+Фрагменты: `REQUEST`, `RESPONSE`, `TEMPLATE_RESPONSE`, `THINK`, `FILE`, `CONTENT_RISK`,
+`TIP`, `TOOL_SEARCH`, `TOOL_OPEN`, `TOOL_IMAGE_SEARCH`, `TOOL_FIND`, `READ_LINK`,
+`PARTIAL_FILE_READ`.
+
+Во вьюер (`archives.py export`) попадают только тексты `REQUEST`/`RESPONSE`/`TEMPLATE_RESPONSE`;
+`THINK` и `TOOL_*` не экспортируются; вложения (`FILE`) перечисляются строкой
+`_Вложения: file1, file2_`. Цепочка сообщений линейная — в порядке `messages[]`.
+
+## `archives.py` — команды
+
+```bash
+python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
+python3 archives.py duplicates  # -> data/meta/duplicates.md
+python3 archives.py export      # -> data/chanks/data_###.js + data/chanks/index.json
+python3 archives.py export --rebuild   # полная пересборка чанков и индекса
+
+# явные пути и размер чанка
 python3 archives.py scan --data-dir data --out data/meta
 python3 archives.py export --chunk-size 1 --out data/chanks
 ```
 
-Экспорт (`export`) берёт актуальную версию каждого чата (max `updated_at`) и пишет
-`data/chanks/data_###.js` (по одному чату на чанк, новые сначала, формат вьюера `mapping`),
-рядом ведётся `data/chanks/index.json` (`id` → файл, `content_hash`, `updated_at`).
-Первый запуск (или `--rebuild`) — полная пересборка; повторный запуск — инкрементально:
-новый архив добавляет **только новые чаты** (новыми файлами `data_291…`), дописанные чаты
-(`extended`) обновляются в своём файле, остальные не переписываются. Для просмотра:
-открыть `data.html` → «Открыть» → выбрать `data/chanks`.
+Архивы читаются **без распаковки** (`zipfile`), исходные zip не изменяются.
 
-Что получается в `data/meta/`:
+- `data/meta/archives.json` — сводка по архиву: размер, `sha256`, `export_format_version`,
+  `user_id`, число сессий/сообщений/вложений, `pinned_chats`, `chats_with_thinking`,
+  `chats_with_search`, типы фрагментов, статусы сообщений, границы дат;
+- `data/meta/chats.jsonl` — по строке на уникальный чат (`id`): `title`, `pinned`,
+  `has_thinking`, `has_search`, `message_count`, `content_hash`, `status`, вхождения в архивы,
+  вложения;
+- `data/meta/duplicates.md` — отчёт: `duplicate` (точные дубли), `extended` (чат дописан
+  в новом архиве), `conflict` (расхождение — ручной разбор), `content-copy` (одинаковое
+  содержимое под разными `id` — ручной разбор), `title-collision` (одинаковые заголовки —
+  НЕ дубли), `unique`;
+- `data/chanks/data_###.js` — чанки для вьюера: `var jsonData = [...];`, один чат на чанк
+  (по умолчанию), новые сначала; `data/chanks/index.json` — индекс выгруженных чатов
+  (`id` → файл, `content_hash`, `updated_at`, `message_count`).
 
-- `archives.json` — сводка по архиву: размер, `sha256`, `export_format_version`, `user_id`,
-  число сессий/сообщений/вложений, счётчики `pinned_chats`/`chats_with_thinking`/`chats_with_search`,
-  типы фрагментов, статусы сообщений, границы дат;
-- `chats.jsonl` — по строке на уникальный чат (`id`): `title`, `pinned`, `has_thinking`,
-  `has_search`, `message_count`, `content_hash`, `status`, вхождения в архивы, вложения;
-- `duplicates.md` — отчёт: `duplicate` (точные дубли), `extended` (чат дописан в новом архиве),
-  `conflict` (расхождение — ручной разбор), `content-copy` (одинаковое содержимое под разными
-  `id` — ручной разбор), `title-collision` (одинаковые заголовки — НЕ дубли).
+Ключ идентичности чата — `id` (uuid); актуальная версия — max(`updated_at`), затем
+max(`message_count`). `content_hash` считается по нормализованным `messages` (без эфемерных
+полей `results[].signature`, `elapsed_secs`, `accumulated_token_usage`, `export_path`).
+Подробно — `docs/adr/0001-data-archives-metadata-and-duplicates.md`. Для ad-hoc SQL по
+метаданным можно локально использовать DuckDB:
+`duckdb -c "SELECT status, count(*) FROM read_json_auto('data/meta/chats.jsonl') GROUP BY 1"`.
 
-Ключ идентичности — `id` чата (uuid). `content_hash` считается по нормализованным `messages`
-(без эфемерных полей `results[].signature`, `elapsed_secs`, `accumulated_token_usage`,
-`export_path`). Полное описание — `docs/adr/0001-data-archives-metadata-and-duplicates.md`;
-для ad-hoc SQL по метаданным можно локально использовать DuckDB
-(`duckdb -c "SELECT status, count(*) FROM read_json_auto('data/meta/chats.jsonl') GROUP BY 1"`).
+## `convert.py` — старый формат (`conversations.json`)
+
+Если у вас экспорт старого формата — `conversations.json` (массив диалогов со `mapping`),
+положите его в `data/conversations.json` и выполните:
+
+```bash
+python3 convert.py --chunk-size 1     # data/conversations.json -> data/data.js + data/chanks/data_###.js
+```
+
+Пути по умолчанию (относительно каталога скрипта): вход `data/conversations.json`,
+выход `data/data.js`, чанки `data/chanks/`; недостающие каталоги создаются автоматически.
+Явные `--input`, `--output`, `--chunk-size`, `--chunks-dir` работают как раньше.
+Результат открывается в `data.html` так же — кнопкой «📂 Открыть» → `data/chanks`.
+
+## Структура проекта
+
+```
+archives.py   # архивы data/*.zip: scan (метаданные), duplicates (отчёт), export (чанки для вьюера)
+convert.py    # старый формат: conversations.json -> data_###.js
+data.html     # вьюер: разметка + стили + вся логика (открывается локально, без сервера)
+data/         # архивы выгрузки и результаты (в git не попадает, только data/.gitkeep)
+tests/        # Node-тесты без зависимостей: node tests/run-tests.js
+issues/       # реестр задач: issue-*.md + README.md (индекс, закрытые/открытые)
+docs/adr/     # архитектурные решения (ADR-0001 — формат архивов, метаданные, дубли)
+AGENTS.md     # правила работы над проектом (стиль, тесты, процесс issue)
+CHANGELOG.md  # история изменений
+docs.md       # описание интерфейса и форматов
+```
+
+## Тесты
+
+```bash
+node tests/run-tests.js            # все тесты
+node tests/run-tests.js guard-     # только регрессионные (обязательны к зелёному)
+node tests/run-tests.js issue-p1-  # фильтр по id
+```
+
+Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
+фикстуры-архивы собираются во временных каталогах. Красные тесты соответствуют открытым
+issue — см. `issues/README.md` (раздел «Статус»).
+
+## Ограничения
+
+- В экспорт для вьюера не попадают `THINK` (размышления), результаты веб-поиска (`TOOL_*`,
+  `READ_LINK`) и служебные фрагменты (`CONTENT_RISK`, `TIP`) — только `REQUEST`/`RESPONSE`;
+- вложения не встраиваются в диалог — перечисляются именами в строке `_Вложения: …_`
+  (в архиве экспортируются только изображения);
+- диалоги с «ветвлением» (`parent_id` с разрывами) показываются линейно в порядке `messages[]`;
+- Firefox не поддерживает выбор папки — используйте кнопку «🧩 Файлы»;
+- `data.html` подключает Prism и JSZip с CDN: офлайн не будет подсветки кода и ZIP-экспорта.
+
+## Документация
+
+- `docs.md` — описание интерфейса, форматов данных и экспорта;
+- `docs/adr/0001-data-archives-metadata-and-duplicates.md` — ADR по архивам DeepSeek
+  (`export_format_version: 3`), метаданным, `content_hash` и правилам дублей;
+- `issues/README.md` — реестр задач (открытые/закрытые, ссылки на GitHub);
+- `AGENTS.md` — требования к работе над проектом; `CHANGELOG.md` — история изменений.
 
 
