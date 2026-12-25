@@ -33,6 +33,7 @@
 | 12 | [issue-p1-12-duplicate-css.md](issue-p1-12-duplicate-css.md) | Дубли селекторов в `<style>` | `issue-p1-12` | [#12](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/12) |
 | 13 | [issue-p1-13-escapemd-noop.md](issue-p1-13-escapemd-noop.md) | `escapeMd()` не экранирует ``` в экспорте | `issue-p1-13` | [#13](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/13) |
 | 14 | [issue-p1-14-search-filter-reset.md](issue-p1-14-search-filter-reset.md) | Фильтр поиска сбрасывается при перестроении списка | `issue-p1-14` | [#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/14) |
+| 16 | [issue-p1-16-archives-metadata-duplicates.md](issue-p1-16-archives-metadata-duplicates.md) | `archives.py`: метаданные архивов из `data/` и поиск дублей чатов (по ADR-0001) | `issue-p1-16a` … `issue-p1-16h` | [#16](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/16) |
 
 ## Порядок работы
 
@@ -53,9 +54,9 @@
 
 ## Статус на 25.12.2026
 
-Открыты 13 issue (P0: 02–07, P1: 08–14): `node tests/run-tests.js` → 18 passed, 13 failed
-(10 guard-тестов, 4 теста P0-01, 4 теста P1-15 и `guard-convert-explicit-args` зелёные,
-13 тестов открытых issue красные). Закрыто 2 issue (P0-01, P1-15).
+Открыты 14 issue (P0: 02–07, P1: 08–14, 16): `node tests/run-tests.js` → 19 passed, 21 failed
+(13 guard-тестов, 4 теста P0-01 и 4 теста P1-15 зелёные; 13 тестов P0-02…P1-14 и 8 тестов
+P1-16 красные). Закрыто 2 issue (P0-01, P1-15).
 
 Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
 (метки `P0` — #1–#7, `P1` — #8–#14). Локальные файлы в `issues/` — источник правды

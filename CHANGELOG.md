@@ -43,6 +43,10 @@
   `results[].signature`, `elapsed_secs`, `accumulated_token_usage`, `export_path`).
   Проверено на двух архивах из `data/`: 271 общий чат → 270 точных дублей, 1 дописанный
   (`extended`), 19 новых; `content-copy` и `conflict` — 0.
+- Заведён issue **P1-16** (#16) и красные тесты `tests/archives.test.js` (`issue-p1-16a` …
+  `issue-p1-16h`) по ADR-0001: `archives.py` (`scan`, `duplicates`) — метаданные архивов
+  и поиск дублей; фикстуры — синтетические zip-архивы, собираемые в тесте. Реализация —
+  следующий шаг.
 
 ## Выполненные работы
 
