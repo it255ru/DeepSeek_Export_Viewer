@@ -53,6 +53,23 @@ python3 convert.py --input conversations.json --output data.js --chunk-size 50
 python3 convert.py --chunk-size 100 --chunks-dir chanks
 ```
 
+## Архивы выгрузки в `data/` и метаданные (`archives.py`)
+
+Архивы выгрузки DeepSeek (`deepseek_data-YYYY-MM-DD.zip`, `export_format_version: 3`)
+лежат в `data/` (каталог в `.gitignore`) и читаются без распаковки:
+
+```shell
+python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
+python3 archives.py duplicates  # -> data/meta/duplicates.md
+```
+
+- `archives.json` — метаданные архивов (сессии, сообщения, вложения, `user_id`,
+  `pinned_chats`, `chats_with_thinking`, `chats_with_search`, типы фрагментов, даты);
+- `chats.jsonl` — по строке на уникальный чат: `title`, `pinned`, `has_thinking`, `has_search`,
+  `message_count`, `content_hash`, `status`, архивы, вложения;
+- `duplicates.md` — отчёт: `duplicate`, `extended`, `conflict`, `content-copy`, `title-collision`,
+  `unique` (подробности и правила — `docs/adr/0001-data-archives-metadata-and-duplicates.md`).
+
 ## Загрузка данных
 Два режима выбора:
 - **Открыть** — выбор папки с чанками.

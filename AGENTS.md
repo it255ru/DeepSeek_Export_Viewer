@@ -7,6 +7,7 @@
 
 ```
 convert.py            # conversations.json -> data_###.js (чанки) + data.js
+archives.py           # архивы data/*.zip -> data/meta/ (archives.json, chats.jsonl, duplicates.md)
 data.html             # весь фронтенд: CSS + инлайн-скрипт + разметка (2767 строк)
 data/                 # архивы выгрузки DeepSeek (содержимое НЕ коммитится, в git только .gitkeep)
 docs/adr/             # архитектурные решения (ADR): NNNN-<тема>.md
@@ -38,6 +39,13 @@ node tests/run-tests.js guard-       # только регрессионные
 ```bash
 unzip -o data/<архив>.zip conversations.json -d data/
 python3 convert.py --chunk-size 1
+```
+
+Метаданные архивов и отчёт по дублям (ADR-0001):
+
+```bash
+python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
+python3 archives.py duplicates  # -> data/meta/duplicates.md
 ```
 
 Красные тесты — это открытые issue (см. `issues/README.md`). Зелёные `guard-*` — уже

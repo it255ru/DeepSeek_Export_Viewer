@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#16](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/16) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — новый инструмент (по согласованному ADR) |
 | Компонент | новый `archives.py` (Python 3, stdlib), вывод в `data/meta/*`; тесты `tests/archives.test.js` |
 | Спецификация | `docs/adr/0001-data-archives-metadata-and-duplicates.md` (принят 2026-12-25, Приложения A/B) |

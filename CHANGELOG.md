@@ -22,6 +22,20 @@
   `issues/README.md`. Восстановлены файлы закрытых P0-01 и P1-15; согласованность
   реестра проверяет `guard-issues-registry` (`tests/repo.test.js`).
 
+### Новое
+- **P1-16 / issue #16:** добавлен `archives.py` (Python 3, только stdlib: `zipfile`, `json`,
+  `hashlib`, `argparse`): `scan` → `data/meta/archives.json` + `data/meta/chats.jsonl`,
+  `duplicates` → `data/meta/duplicates.md`. Архивы `data/*.zip` читаются без распаковки;
+  `content_hash` — sha256 по нормализованным `messages` (без `results[].signature`,
+  `elapsed_secs`, `accumulated_token_usage`, `export_path`); статусы `duplicate`/`extended`/
+  `conflict`/`content-copy`/`title-collision`/`unique`; в индексе `pinned`, `has_thinking`,
+  `has_search` и счётчики по архиву. Прогон на реальных архивах из `data/`: 271 + 290 сессий,
+  **290 уникальных чатов: 270 `duplicate`, 1 `extended`** («Security Harbor пентест», 32→44),
+  **19 `unique`**, `conflict` и `content-copy` — 0, 6 `title-collision`.
+  Тесты `tests/archives.test.js` (`issue-p1-16a` … `issue-p1-16i`) зелёные.
+- `README.md`, `docs.md`, `AGENTS.md`: раздел «Архивы выгрузки в `data/` и метаданные
+  (`archives.py`)».
+
 ### Исправления
 - **P0-01 / issue #1:** markdown-списки через `-` больше не рендерятся как YAML-код-блок.
   `isYamlLine()` не считает `- item` началом YAML-блока; добавлена `isYamlListItem()` —

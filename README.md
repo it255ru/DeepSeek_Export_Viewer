@@ -55,4 +55,38 @@ python3 convert.py --input conversations.json --output data.js --chunk-size 50
 python3 convert.py --chunk-size 100 --chunks-dir chanks
 ```
 
+## Архивы выгрузки в `data/` и метаданные (`archives.py`)
+
+Архивы выгрузки DeepSeek (`deepseek_data-YYYY-MM-DD.zip`, формат `export_format_version: 3`:
+`manifest.json`, `user.json`, `chat_sessions/<uuid>.json`, вложения `*_files/`) складываются
+в `data/` — каталог целиком в `.gitignore`. Читать их можно без распаковки:
+
+```shell
+# метаданные архивов и чатов -> data/meta/archives.json, data/meta/chats.jsonl
+python3 archives.py scan
+
+# отчёт по дублям -> data/meta/duplicates.md
+python3 archives.py duplicates
+
+# явные пути
+python3 archives.py scan --data-dir data --out data/meta
+```
+
+Что получается в `data/meta/`:
+
+- `archives.json` — сводка по архиву: размер, `sha256`, `export_format_version`, `user_id`,
+  число сессий/сообщений/вложений, счётчики `pinned_chats`/`chats_with_thinking`/`chats_with_search`,
+  типы фрагментов, статусы сообщений, границы дат;
+- `chats.jsonl` — по строке на уникальный чат (`id`): `title`, `pinned`, `has_thinking`,
+  `has_search`, `message_count`, `content_hash`, `status`, вхождения в архивы, вложения;
+- `duplicates.md` — отчёт: `duplicate` (точные дубли), `extended` (чат дописан в новом архиве),
+  `conflict` (расхождение — ручной разбор), `content-copy` (одинаковое содержимое под разными
+  `id` — ручной разбор), `title-collision` (одинаковые заголовки — НЕ дубли).
+
+Ключ идентичности — `id` чата (uuid). `content_hash` считается по нормализованным `messages`
+(без эфемерных полей `results[].signature`, `elapsed_secs`, `accumulated_token_usage`,
+`export_path`). Полное описание — `docs/adr/0001-data-archives-metadata-and-duplicates.md`;
+для ad-hoc SQL по метаданным можно локально использовать DuckDB
+(`duckdb -c "SELECT status, count(*) FROM read_json_auto('data/meta/chats.jsonl') GROUP BY 1"`).
+
 
