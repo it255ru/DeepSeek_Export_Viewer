@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#23](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/23) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `48a7071` |
 | Важность | **P1** — понятность вложений во вьюере |
 | Компонент | `archives.py`: `message_text()` (`export`), `index.json` (`export_version` → 4); тесты `tests/archives.test.js` |
 | Тесты | `tests/archives.test.js` → `issue-p1-23a` … `issue-p1-23d` (сейчас красные) |

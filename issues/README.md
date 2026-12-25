@@ -52,7 +52,7 @@
 | 18 | [issue-p1-18-shorten-links.md](issue-p1-18-shorten-links.md) | [#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/18) | Длинные «голые» URL → короткая кликабельная ссылка | `issue-p1-18a`, `issue-p1-18b` | 25.12.2026, `cbcf0fb` |
 | 21 | [issue-p1-21-think-export.md](issue-p1-21-think-export.md) | [#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/21) | Экспорт `THINK` (размышления) и сообщений ассистента без `RESPONSE` | `issue-p1-21a` … `issue-p1-21e` | 25.12.2026, `f8ab1ec` |
 | 22 | [issue-p1-22-sources-export.md](issue-p1-22-sources-export.md) | [#22](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/22) | Экспорт источников веб-поиска (`TOOL_SEARCH`/`TOOL_OPEN`/`READ_LINK`/`TOOL_IMAGE_SEARCH`) в чанки | `issue-p1-22a` … `issue-p1-22c` | 25.12.2026, `2ed0398` |
-| 23 | [issue-p1-23-attachments-meta.md](issue-p1-23-attachments-meta.md) | [#23](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/23) | Строка `_Вложения:_`: размер файла и пометка «файл не входит в выгрузку» | `issue-p1-23a` … `issue-p1-23d` | 25.12.2026 |
+| 23 | [issue-p1-23-attachments-meta.md](issue-p1-23-attachments-meta.md) | [#23](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/23) | Строка `_Вложения:_`: размер файла и пометка «файл не входит в выгрузку» | `issue-p1-23a` … `issue-p1-23d` | 25.12.2026, `48a7071` |
 
 ## Статус на 25.12.2026
 
