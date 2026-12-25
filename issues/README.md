@@ -46,7 +46,7 @@
 | 12 | [issue-p1-12-duplicate-css.md](issue-p1-12-duplicate-css.md) | [#12](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/12) | Дубли селекторов в `<style>` | `issue-p1-12` | 25.12.2026, `5ea0f93` |
 | 13 | [issue-p1-13-escapemd-noop.md](issue-p1-13-escapemd-noop.md) | [#13](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/13) | `escapeMd()` не экранирует ``` в экспорте | `issue-p1-13` | 25.12.2026, `5ea0f93` |
 | 14 | [issue-p1-14-search-filter-reset.md](issue-p1-14-search-filter-reset.md) | [#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/14) | Фильтр поиска сбрасывается при перестроении списка | `issue-p1-14` | 25.12.2026, `5ea0f93` |
-| 17 | [issue-p1-17-export-adapter.md](issue-p1-17-export-adapter.md) | [#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/17) | `archives.py export`: адаптер «архив DeepSeek (v3/v4) → `data_###.js`» для вьюера | `issue-p1-17a` … `issue-p1-17g` | 25.12.2026 |
+| 17 | [issue-p1-17-export-adapter.md](issue-p1-17-export-adapter.md) | [#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/17) | `archives.py export`: адаптер «архив DeepSeek (v3/v4) → `data_###.js`» для вьюера | `issue-p1-17a` … `issue-p1-17g` | 25.12.2026, `997bf06` |
 
 ## Статус на 25.12.2026
 

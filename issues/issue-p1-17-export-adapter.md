@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/17) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `997bf06` |
 | Важность | **P1** — новый инструмент (продолжение ADR-0001) |
 | Компонент | `archives.py` (подкоманда `export`), вывод в `data/chanks/`; тесты `tests/archives.test.js` |
 | Спецификация | `docs/adr/0001-data-archives-metadata-and-duplicates.md` (раздел «Follow-up» + Приложение B) |
