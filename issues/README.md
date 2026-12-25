@@ -50,7 +50,7 @@
 | 19 | [issue-p1-19-incremental-export.md](issue-p1-19-incremental-export.md) | [#19](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/19) | Инкрементальный `export`: `index.json`, добор только новых чатов, `--rebuild` | `issue-p1-19a` … `issue-p1-19e` | 25.12.2026, `536edae` |
 | 20 | [issue-p1-20-attachments.md](issue-p1-20-attachments.md) | [#20](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/20) | Вложения в экспорте: копии картинок в `data/chanks/files/<chat_id>/`, кликабельные `<img>` | `issue-p1-20a` … `issue-p1-20f` | 25.12.2026, `6decf92` |
 | 18 | [issue-p1-18-shorten-links.md](issue-p1-18-shorten-links.md) | [#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/18) | Длинные «голые» URL → короткая кликабельная ссылка | `issue-p1-18a`, `issue-p1-18b` | 25.12.2026, `cbcf0fb` |
-| 21 | [issue-p1-21-think-export.md](issue-p1-21-think-export.md) | [#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/21) | Экспорт `THINK` (размышления) и сообщений ассистента без `RESPONSE` | `issue-p1-21a` … `issue-p1-21e` | 25.12.2026 |
+| 21 | [issue-p1-21-think-export.md](issue-p1-21-think-export.md) | [#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/21) | Экспорт `THINK` (размышления) и сообщений ассистента без `RESPONSE` | `issue-p1-21a` … `issue-p1-21e` | 25.12.2026, `f8ab1ec` |
 
 ## Статус на 25.12.2026
 

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/21) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `f8ab1ec` |
 | Важность | **P1** — полнота текста диалогов во вьюере |
 | Компонент | `archives.py`: `message_text()` (`export`), `index.json` (`export_version`); тесты `tests/archives.test.js` |
 | Тесты | `tests/archives.test.js` → `issue-p1-21a` … `issue-p1-21e` (сейчас красные) |
