@@ -22,7 +22,9 @@
   в чанки для вьюера (`export`; повторный запуск инкрементальный — добавляет только новые чаты
   из нового архива);
 - `data.html` — локальный вьюер: список диалогов с поиском и группировкой по датам,
-  рендеринг Markdown, подсветка кода (Prism), ASCII-диаграммы, экспорт в Markdown и ZIP;
+  рендеринг Markdown, подсветка кода (Prism), ASCII-диаграммы, размышления (`THINK`),
+  источники веб-поиска, кликабельные изображения-вложения, короткие кликабельные ссылки,
+  экспорт в Markdown и ZIP;
 - `convert.py` — поддержка старого экспорта `conversations.json`.
 
 ## Требования
@@ -113,8 +115,9 @@ python3 archives.py export
   ~ <id> — <название>
 ```
 
-Полная пересборка (удалить прежние `data_*.js` и `index.json`, собрать всё заново) —
-`python3 archives.py export --rebuild`.
+Полная пересборка (удалить прежние `data_*.js`, `index.json` и `files/`, собрать всё заново) —
+`python3 archives.py export --rebuild`. При несовпадении `export_version` в `index.json`
+полная пересборка запускается автоматически.
 
 ## Формат выгрузки DeepSeek-V4.1-Flash-1214 (`export_format_version: 3`)
 
@@ -175,7 +178,8 @@ python3 archives.py export --chunk-size 1 --out data/chanks
   НЕ дубли), `unique`;
 - `data/chanks/data_###.js` — чанки для вьюера: `var jsonData = [...];`, один чат на чанк
   (по умолчанию), новые сначала; `data/chanks/index.json` — индекс выгруженных чатов
-  (`id` → файл, `content_hash`, `updated_at`, `message_count`);
+  (`schema`, `export_version` — сейчас `4`, `chunk_size`, `chats`: `id` → `file`,
+  `content_hash`, `updated_at`, `message_count`);
 - `data/chanks/files/<chat_id>/<file_name>` — копии изображений-вложений чата (для показа
   во вьюере; ссылки в чанках относительны каталогу проекта).
 
@@ -224,8 +228,8 @@ node tests/run-tests.js issue-p1-  # фильтр по id
 ```
 
 Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
-фикстуры-архивы собираются во временных каталогах. Красные тесты соответствуют открытым
-issue — см. `issues/README.md` (раздел «Статус»).
+фикстуры-архивы собираются во временных каталогах. Сейчас: **75 passed, 0 failed**
+(15 guard-тестов + 60 приёмочных по issue); все 23 issue закрыты — см. `issues/README.md`.
 
 ## Ограничения
 
