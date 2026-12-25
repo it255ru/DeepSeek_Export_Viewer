@@ -13,7 +13,7 @@
 
 ## Открытые
 
-Открытых issue нет — все 20 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
+Открытых issue нет — все 21 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
 из раздела «Порядок работы»: файл `issue-<p0|p1>-<NN>-<slug>.md` + красный тест.
 
 ## Порядок работы
@@ -50,14 +50,15 @@
 | 19 | [issue-p1-19-incremental-export.md](issue-p1-19-incremental-export.md) | [#19](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/19) | Инкрементальный `export`: `index.json`, добор только новых чатов, `--rebuild` | `issue-p1-19a` … `issue-p1-19e` | 25.12.2026, `536edae` |
 | 20 | [issue-p1-20-attachments.md](issue-p1-20-attachments.md) | [#20](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/20) | Вложения в экспорте: копии картинок в `data/chanks/files/<chat_id>/`, кликабельные `<img>` | `issue-p1-20a` … `issue-p1-20f` | 25.12.2026, `6decf92` |
 | 18 | [issue-p1-18-shorten-links.md](issue-p1-18-shorten-links.md) | [#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/18) | Длинные «голые» URL → короткая кликабельная ссылка | `issue-p1-18a`, `issue-p1-18b` | 25.12.2026, `cbcf0fb` |
+| 21 | [issue-p1-21-think-export.md](issue-p1-21-think-export.md) | [#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/21) | Экспорт `THINK` (размышления) и сообщений ассистента без `RESPONSE` | `issue-p1-21a` … `issue-p1-21e` | 25.12.2026 |
 
 ## Статус на 25.12.2026
 
-Открытых issue нет. Закрыто 20 issue (P0: 01–07, P1: 08–20).
-`node tests/run-tests.js` → **63 passed, 0 failed**.
+Открытых issue нет. Закрыто 21 issue (P0: 01–07, P1: 08–21).
+`node tests/run-tests.js` → **68 passed, 0 failed**.
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#20](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#20). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#21). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,

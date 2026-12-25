@@ -41,6 +41,9 @@ TEXT_FRAGMENT_TYPES = ('REQUEST', 'RESPONSE', 'TEMPLATE_RESPONSE')
 INDEX_FILE = 'index.json'
 INDEX_SCHEMA = 1
 
+# Версия формата экспорта: при изменении формата старые чанки пересобираются (issue-p1-21)
+EXPORT_VERSION = 2
+
 # Сессия: chat_sessions/<uuid>.json
 SESSION_RE = re.compile(r'^chat_sessions/([0-9a-fA-F-]{36})\.json$')
 
@@ -433,21 +436,41 @@ def safe_file_name(name):
     return name or 'file'
 
 
-def message_text(msg, chat_id=None, images=None):
-    """Текст сообщения для вьюера: REQUEST/RESPONSE/TEMPLATE_RESPONSE + вложения.
+NO_ANSWER_MARKER = '_Ответ не сформирован (THINK/поиск)_'
 
-    Картинки, скопированные в <out>/files/<chat_id>/, вставляются markdown-изображениями
-    (вьюер рендерит их кликабельными <img>); остальные вложения — строкой «_Вложения: …_».
+
+def quote_block(text):
+    """Markdown-цитата: каждая непустая строка с префиксом «> » (пустые строки опускаются)."""
+    lines = [line for line in (text or '').split('\n') if line.strip() != '']
+    if not lines:
+        return ''
+    return '\n'.join('> ' + line for line in lines)
+
+
+def message_text(msg, chat_id=None, images=None):
+    """Текст сообщения для вьюера.
+
+    - REQUEST/RESPONSE/TEMPLATE_RESPONSE — основной текст;
+    - THINK — блоком «_Размышления:_» с markdown-цитатой перед ответом (issue-p1-21);
+    - сообщение ассистента без ответа (но с THINK или поиском/инструментами) не теряется:
+      узел с блоком размышлений (если есть) и пометкой «_Ответ не сформирован (THINK/поиск)_»;
+    - картинки — markdown-изображениями (issue-p1-20), остальные вложения — «_Вложения: …_».
     """
     parts = []
+    think_parts = []
     image_links = []
     plain_files = []
+    has_tools = False
     for fr in msg.get('fragments') or []:
         ftype = fr.get('type')
         if ftype in TEXT_FRAGMENT_TYPES:
             content = fr.get('content')
             if content:
                 parts.append(content)
+        elif ftype == 'THINK':
+            content = fr.get('content')
+            if content:
+                think_parts.append(content)
         elif ftype == 'FILE':
             for fi in fr.get('files') or []:
                 if not isinstance(fi, dict) or not fi.get('file_name'):
@@ -458,7 +481,19 @@ def message_text(msg, chat_id=None, images=None):
                     image_links.append('![%s](%s)' % (name, url))
                 else:
                     plain_files.append(name)
-    text = '\n\n'.join(parts)
+        elif ftype and (ftype.startswith('TOOL_') or ftype in ('READ_LINK', 'PARTIAL_FILE_READ')):
+            has_tools = True
+
+    blocks = []
+    think_text = quote_block('\n\n'.join(think_parts))
+    if think_text:
+        blocks.append('_Размышления:_\n\n' + think_text)
+    if parts:
+        blocks.append('\n\n'.join(parts))
+    elif msg.get('role') != 'USER' and (think_text or has_tools):
+        blocks.append(NO_ANSWER_MARKER)
+
+    text = '\n\n'.join(blocks)
     if image_links:
         text = (text + '\n\n' + '\n'.join(image_links)) if text else '\n'.join(image_links)
     if plain_files:
@@ -576,6 +611,7 @@ def save_index(out_dir, chats, chunk_size):
     with open(path, 'w', encoding='utf-8') as f:
         json.dump({
             'schema': INDEX_SCHEMA,
+            'export_version': EXPORT_VERSION,
             'generated_at': now_iso(),
             'chunk_size': chunk_size,
             'chats': chats,
@@ -728,6 +764,11 @@ def cmd_export(args):
     try:
         # Индекса нет или просили --rebuild -> полная пересборка
         index = None if args.rebuild else load_index(out_dir)
+        if index is not None and index.get('export_version') != EXPORT_VERSION:
+            # формат чанков изменился (issue-p1-21 и т.п.) — старые чанки нужно пересобрать
+            print('  формат экспорта изменился (export_version %s -> %s) — полная пересборка' % (
+                index.get('export_version'), EXPORT_VERSION))
+            index = None
         if index is None:
             return export_full(out_dir, entries, chunk_size, sources)
 

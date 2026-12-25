@@ -176,6 +176,55 @@ function chatB6() {
   ]);
 }
 
+// ---- фикстуры для P1-21 (экспорт THINK и сообщений без RESPONSE) ----
+
+const ID_T1 = 'aaaaaaaa-1111-4111-8111-111111111111';
+const ID_T2 = 'bbbbbbbb-1111-4111-8111-111111111111';
+const ID_T3 = 'cccccccc-1111-4111-8111-111111111111';
+
+function chatThink() {
+  return session(ID_T1, 'Чат с размышлением', AT, AT, [
+    userMsg(1, 'вопрос', AT),
+    assistantMsg(2, AT, [
+      { type: 'TOOL_SEARCH', status: 'FINISHED', stage_id: 1, queries: ['q'],
+        results: [{ url: 'https://example.com/r', title: 'Result 1' }] },
+      { type: 'THINK', content: 'сначала подумаю\nи ещё раз', elapsed_secs: 2.5 },
+      { type: 'RESPONSE', content: 'ответ после размышления' }
+    ])
+  ]);
+}
+
+function chatThinkOnly() {
+  return session(ID_T2, 'Только размышление', AT, AT, [
+    userMsg(1, 'вопрос 2', AT),
+    assistantMsg(2, AT, [
+      { type: 'THINK', content: 'думал, но не ответил', elapsed_secs: 1.0 }
+    ])
+  ]);
+}
+
+function chatToolOnly() {
+  return session(ID_T3, 'Только поиск', AT, AT, [
+    userMsg(1, 'вопрос 3', AT),
+    assistantMsg(2, AT, [
+      { type: 'TOOL_SEARCH', status: 'FINISHED', stage_id: 1, queries: ['q'], results: [] }
+    ])
+  ]);
+}
+
+function withThinkWorkdir(fn) {
+  assert.ok(fs.existsSync(ARCHIVES_PY), 'нет archives.py — issue P1-21 ещё не реализован');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-think-'));
+  try {
+    fs.copyFileSync(ARCHIVES_PY, path.join(dir, 'archives.py'));
+    buildArchive(path.join(dir, 'data'), 'deepseek_data-2026-12-25.zip',
+      [chatThink(), chatThinkOnly(), chatToolOnly()], []);
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function readIndex(dir) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'chanks', 'index.json'), 'utf8'));
 }
@@ -521,7 +570,7 @@ module.exports = [
   },
   {
     id: 'issue-p1-17b',
-    name: 'export: mapping root → 1 → 2, REQUEST/RESPONSE, без THINK и TOOL_SEARCH',
+    name: 'export: mapping root → 1 → 2, REQUEST/RESPONSE, THINK блоком, без TOOL_SEARCH',
     run() {
       withWorkdir(function(dir) {
         runArchives(dir, ['export']);
@@ -533,10 +582,14 @@ module.exports = [
         assert.strictEqual(m['1'].message.fragments[0].content, 'привет');
         assert.strictEqual(m['1'].message.inserted_at, AT);
         assert.strictEqual(m['2'].message.fragments[0].type, 'RESPONSE');
-        assert.strictEqual(m['2'].message.fragments[0].content, 'ответ');
+        assert.strictEqual(
+          m['2'].message.fragments[0].content,
+          '_Размышления:_\n\n> думаю\n\nответ',
+          'текст ассистента: блок размышлений + ответ (issue-p1-21)'
+        );
         const raw = JSON.stringify(m);
-        assert.ok(raw.indexOf('думаю') === -1, 'THINK попал в экспорт');
-        assert.ok(raw.indexOf('Result 1') === -1, 'TOOL_SEARCH попал в экспорт');
+        assert.ok(raw.indexOf('думаю') !== -1, 'THINK должен экспортироваться (issue-p1-21)');
+        assert.ok(raw.indexOf('Result 1') === -1, 'TOOL_SEARCH в текст не попадает');
       });
     }
   },
@@ -621,7 +674,11 @@ module.exports = [
         assert.ok(parsed.data && parsed.data.length === 1, 'parseChunkContent не прочитал чанк: ' + parsed.error);
         const messages = api.getConversationMessages(parsed.data[0]);
         assert.deepStrictEqual(messages.map(m => m.author), ['user', 'ChatGPT']);
-        assert.deepStrictEqual(messages.map(m => m.parts[0].text), ['привет', 'ответ']);
+        assert.strictEqual(messages[0].parts[0].text, 'привет');
+        assert.ok(
+          /Размышления/.test(messages[1].parts[0].text) && /ответ/.test(messages[1].parts[0].text),
+          'в ответе ассистента ожидались размышления и текст ответа:\n' + messages[1].parts[0].text
+        );
         assert.strictEqual(messages[0].inserted_at, AT);
       });
     }
@@ -844,6 +901,104 @@ module.exports = [
         assert.ok(/обновлено: 1/.test(out), 'ожидалось «обновлено: 1» после потери картинки:\n' + out);
         assert.ok(fs.existsSync(img), 'картинка не восстановлена');
         assert.strictEqual(fs.readFileSync(img, 'utf8'), 'PNG');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-21a',
+    name: 'THINK экспортируется блоком «_Размышления:_» с цитатой перед ответом',
+    run() {
+      withThinkWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_T1).data[0];
+        const m = conv.mapping;
+        const nodeIds = Object.keys(m).filter(k => k !== 'root').sort();
+        assert.deepStrictEqual(nodeIds, ['1', '2'], 'THINK не должен быть отдельным узлом');
+        assert.strictEqual(m['1'].message.fragments[0].content, 'вопрос');
+        assert.strictEqual(
+          m['2'].message.fragments[0].content,
+          '_Размышления:_\n\n> сначала подумаю\n> и ещё раз\n\nответ после размышления'
+        );
+        assert.ok(JSON.stringify(m).indexOf('Result 1') === -1, 'TOOL_SEARCH не должен попадать в текст');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-21b',
+    name: 'сообщение только с THINK не теряется: размышления + пометка',
+    run() {
+      withThinkWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_T2).data[0];
+        const m = conv.mapping;
+        const nodeIds = Object.keys(m).filter(k => k !== 'root').sort();
+        assert.deepStrictEqual(nodeIds, ['1', '2']);
+        assert.strictEqual(
+          m['2'].message.fragments[0].content,
+          '_Размышления:_\n\n> думал, но не ответил\n\n_Ответ не сформирован (THINK/поиск)_'
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-21c',
+    name: 'сообщение только с TOOL_SEARCH не теряется: пометка без блока размышлений',
+    run() {
+      withThinkWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_T3).data[0];
+        const m = conv.mapping;
+        const nodeIds = Object.keys(m).filter(k => k !== 'root').sort();
+        assert.deepStrictEqual(nodeIds, ['1', '2']);
+        assert.strictEqual(
+          m['2'].message.fragments[0].content,
+          '_Ответ не сформирован (THINK/поиск)_'
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-21d',
+    name: 'вьюер рендерит размышления как <blockquote>, заголовок и пометку — как <em>',
+    run() {
+      withThinkWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const { api } = loadApp();
+        const chunks = readChunks(dir);
+
+        const conv1 = api.parseChunkContent(findChunkByChatId(chunks, ID_T1).text).data[0];
+        const msg1 = api.getConversationMessages(conv1)[1];
+        const html1 = api.parseContent(msg1.parts[0].text);
+        assert.ok(/<em>Размышления:<\/em>/.test(html1), 'нет заголовка размышлений:\n' + html1);
+        assert.ok(/<blockquote>сначала подумаю/.test(html1), 'нет цитаты размышлений:\n' + html1);
+        assert.ok(html1.indexOf('ответ после размышления') !== -1, 'потерян ответ:\n' + html1);
+
+        const conv2 = api.parseChunkContent(findChunkByChatId(chunks, ID_T2).text).data[0];
+        const msg2 = api.getConversationMessages(conv2)[1];
+        const html2 = api.parseContent(msg2.parts[0].text);
+        assert.ok(
+          /<em>Ответ не сформирован \(THINK\/поиск\)<\/em>/.test(html2),
+          'нет пометки «Ответ не сформирован»:\n' + html2
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-21e',
+    name: 'старый index.json без export_version → export делает полную пересборку',
+    run() {
+      withThinkWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const indexPath = path.join(dir, 'data', 'chanks', 'index.json');
+        const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+        assert.ok(index.export_version, 'в index.json нет export_version');
+        delete index.export_version;
+        fs.writeFileSync(indexPath, JSON.stringify(index));
+
+        const out = runArchives(dir, ['export']);
+        assert.ok(/Полная пересборка/.test(out), 'ожидалась полная пересборка:\n' + out);
+        const after = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+        assert.ok(after.export_version, 'export_version не записан после пересборки');
       });
     }
   }
