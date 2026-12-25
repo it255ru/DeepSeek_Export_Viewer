@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#18](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/18) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — читаемость интерфейса |
 | Компонент | `data.html`: `parseMarkdownText()` (ссылки), новые `linkifyBareUrls()` / `shortenUrl()` |
 | Тесты | `tests/parsers.test.js` → `issue-p1-18a`, `issue-p1-18b` (+ guard `guard-code-url-not-linked`, `guard-markdown-link`) |
@@ -52,9 +53,9 @@ https://learn.cisecurity.org/e/799323/l-799323-2020-07-20-28mnm/2mnqr/2782745989
 
 ## Критерий приёмки
 
-- [ ] `issue-p1-18a`: длинный «голый» URL → `<a href="полный" target="_blank" …>learn.cisecurity.org/…</a>`,
+- [x] `issue-p1-18a`: длинный «голый» URL → `<a href="полный" target="_blank" …>learn.cisecurity.org/…</a>`,
       полного URL в тексте сообщения нет.
-- [ ] `issue-p1-18b`: короткий URL (≤ 40) подписан целиком; точка в конце предложения не
+- [x] `issue-p1-18b`: короткий URL (≤ 40) подписан целиком; точка в конце предложения не
       попадает в `href`.
-- [ ] `guard-code-url-not-linked`, `guard-markdown-link` — зелёные.
-- [ ] `node tests/run-tests.js` — все `guard-*` зелёные; `CHANGELOG.md` обновлён.
+- [x] `guard-code-url-not-linked`, `guard-markdown-link` — зелёные.
+- [x] `node tests/run-tests.js` — все `guard-*` зелёные; `CHANGELOG.md` обновлён.

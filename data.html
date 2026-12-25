@@ -805,6 +805,48 @@
           return result.join('\n');
       }
 
+      // Сокращение длинного URL для подписи ссылки (issue-p1-18):
+      // URL <= 40 символов показываем целиком; длиннее — «host/…» (если есть путь) или «host…».
+      function shortenUrl(url) {
+          if (!url || url.length <= 40) return url;
+          var m = url.match(/^https?:\/\/([^\/?#]+)(.*)$/i);
+          if (!m) return url;
+          var host = m[1];
+          var rest = m[2] || '';
+          if (rest && rest !== '/' && rest !== '#') return host + '/…';
+          return host + '…';
+      }
+
+      // «Голые» URL (без markdown-разметки) -> короткие кликабельные ссылки (issue-p1-18).
+      // Не трогаем: markdown-ссылки/картинки (прячем и возвращаем) и инлайн-код (`…`).
+      var BARE_URL_RE = /(https?:\/\/[^\s<>"'`]+)/g;
+
+      function linkifyBareUrls(text) {
+          var saved = [];
+          text = text.replace(/!?\[[^\]]*\]\([^)]+\)/g, function(m) {
+              saved.push(m);
+              return '\u0000' + (saved.length - 1) + '\u0000';
+          });
+          var segments = text.split(/(`[^`]*`)/);
+          for (var i = 0; i < segments.length; i += 2) {
+              segments[i] = segments[i].replace(BARE_URL_RE, function(url) {
+                  var clean = url;
+                  var tail = '';
+                  var tm = clean.match(/[.,;:!?)»"']+$/);
+                  if (tm) {
+                      tail = tm[0];
+                      clean = clean.slice(0, clean.length - tail.length);
+                  }
+                  return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer" title="' + clean + '">' +
+                         shortenUrl(clean) + '<\/a>' + tail;
+              });
+          }
+          text = segments.join('');
+          return text.replace(/\u0000(\d+)\u0000/g, function(m, idx) {
+              return saved[parseInt(idx, 10)];
+          });
+      }
+
       // Функция для преобразования markdown текста в HTML (без извлечения диаграмм)
       function parseMarkdownText(text) {
           // Нормализуем переводы строк (CRLF/CR -> LF)
@@ -812,6 +854,9 @@
           // Сначала экранируем HTML в исходном тексте, но сохраняем markdown символы
           // Заменяем < > на безопасные версии там, где это не markdown
           text = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+          // «Голые» URL -> короткие кликабельные ссылки (issue-p1-18)
+          text = linkifyBareUrls(text);
           
           // Парсим таблицы до остальной обработки
           text = parseMarkdownTables(text);

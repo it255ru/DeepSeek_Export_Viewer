@@ -44,6 +44,12 @@
   (по умолчанию `data/chanks`). Прогон на реальных архивах: 290 чатов → 290 чанков (53 МБ),
   чанки читаются вьюером. Тесты `tests/archives.test.js` (`issue-p1-17a` … `issue-p1-17g`,
   включая интеграцию с `data.html`) зелёные.
+- **P1-18 / issue #18:** длинные «голые» URL в сообщениях рендерятся короткими кликабельными
+  ссылками: `linkifyBareUrls()`/`shortenUrl()` в `parseMarkdownText()` — URL ≤ 40 символов
+  показывается целиком, длиннее — `host/…` (например `learn.cisecurity.org/…`), полный адрес
+  в `href` и `title`, `target="_blank"`, `rel="noopener noreferrer"`; хвостовая пунктуация
+  остаётся вне ссылки; инлайн-код, блоки кода и markdown-ссылки/картинки не затрагиваются.
+  Тесты `issue-p1-18a`, `issue-p1-18b` зелёные; всего 63 passed, 0 failed.
 - **P1-20 / issue #20:** вложения-изображения в экспорте: `archives.py export` копирует
   картинки чата из архива в `data/chanks/files/<chat_id>/<file_name>` и вставляет в текст
   markdown-картинку `![имя](data/chanks/files/<chat_id>/имя)` (не-картинки остаются строкой
