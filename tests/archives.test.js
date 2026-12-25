@@ -260,6 +260,54 @@ function withSourcesWorkdir(fn) {
   }
 }
 
+// ---- фикстуры для P1-23 (размер и пометка в строке «_Вложения_») ----
+
+const ID_P = 'eeeeeeee-1111-4111-8111-111111111111';
+
+function fileRef(id, name, size) {
+  return {
+    id: id, file_name: name, file_size: size, token_usage: 1, inserted_at: AT,
+    export_path: null, is_image: false, width: null, height: null
+  };
+}
+
+function chatPlain() {
+  return session(ID_P, 'Чат с файлами', AT, AT, [
+    {
+      id: 1, parent_id: null, role: 'USER', status: 'FINISHED', thinking_enabled: false,
+      search_enabled: false, accumulated_token_usage: 0, inserted_at: AT,
+      fragments: [
+        { type: 'FILE', files: [fileRef('f1', 'a.log', 31118), fileRef('f2', 'b.json', 11747)] },
+        { type: 'REQUEST', content: 'посмотри файлы' }
+      ]
+    },
+    {
+      id: 2, parent_id: 1, role: 'ASSISTANT', status: 'FINISHED', thinking_enabled: false,
+      search_enabled: false, accumulated_token_usage: 0, inserted_at: AT,
+      fragments: [{ type: 'RESPONSE', content: 'ок' }]
+    },
+    {
+      id: 3, parent_id: 2, role: 'USER', status: 'FINISHED', thinking_enabled: false,
+      search_enabled: false, accumulated_token_usage: 0, inserted_at: AT,
+      fragments: [
+        { type: 'FILE', files: [{ id: 'f3', file_name: 'no_size.txt', token_usage: 1, inserted_at: AT, export_path: null, is_image: false }] }
+      ]
+    }
+  ]);
+}
+
+function withPlainWorkdir(fn) {
+  assert.ok(fs.existsSync(ARCHIVES_PY), 'нет archives.py — issue P1-23 ещё не реализован');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-plain-'));
+  try {
+    fs.copyFileSync(ARCHIVES_PY, path.join(dir, 'archives.py'));
+    buildArchive(path.join(dir, 'data'), 'deepseek_data-2026-12-25.zip', [chatPlain()], []);
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function readIndex(dir) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'chanks', 'index.json'), 'utf8'));
 }
@@ -880,7 +928,10 @@ module.exports = [
         const raw = JSON.stringify(chunk.data[0].mapping);
         const url = 'data/chanks/files/' + ID_G + '/image.png';
         assert.ok(raw.indexOf('![image.png](' + url + ')') !== -1, 'нет markdown-картинки:\n' + raw.slice(0, 500));
-        assert.ok(raw.indexOf('_Вложения: doc.pdf_') !== -1, 'нет строки «_Вложения: doc.pdf_»');
+        assert.ok(
+          raw.indexOf('_Вложения:_ doc.pdf (2,0 КБ) — файл не входит в выгрузку') !== -1,
+          'нет строки «_Вложения:_ doc.pdf (2,0 КБ) — файл не входит в выгрузку»'
+        );
         assert.ok(raw.indexOf('data:image') === -1, 'не должно быть data:image');
       });
     }
@@ -1056,7 +1107,7 @@ module.exports = [
         assert.strictEqual(content, expected);
         assert.ok(content.indexOf('A1 dup') === -1, 'дубль URL должен схлопываться');
         assert.ok(JSON.stringify(conv).indexOf('SIG') === -1, 'signature не должен попадать');
-        assert.strictEqual(readIndex(dir).export_version, 3);
+        assert.ok(readIndex(dir).export_version >= 3, 'export_version должен быть >= 3');
       });
     }
   },
@@ -1088,6 +1139,67 @@ module.exports = [
         const conv = findChunkByChatId(readChunks(dir), ID_D1).data[0];
         assert.strictEqual(conv.mapping['2'].message.fragments[0].content, 'одинаковый ответ');
         assert.ok(JSON.stringify(conv.mapping).indexOf('_Источники') === -1);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-23a',
+    name: 'в строке «_Вложения:_» — размер файла и пометка «файл не входит в выгрузку»',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_G).data[0];
+        const content = conv.mapping['1'].message.fragments[0].content;
+        assert.strictEqual(
+          content,
+          'см. файлы\n\n![image.png](data/chanks/files/' + ID_G + '/image.png)\n\n' +
+          '_Вложения:_ doc.pdf (2,0 КБ) — файл не входит в выгрузку'
+        );
+        assert.strictEqual(readIndex(dir).export_version, 4);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-23b',
+    name: 'несколько файлов: размеры и «файлы не входят в выгрузку»',
+    run() {
+      withPlainWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_P).data[0];
+        assert.strictEqual(
+          conv.mapping['1'].message.fragments[0].content,
+          'посмотри файлы\n\n_Вложения:_ a.log (30,4 КБ), b.json (11,5 КБ) — файлы не входят в выгрузку'
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-23c',
+    name: 'файл без file_size: имя без скобок, пометка остаётся',
+    run() {
+      withPlainWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_P).data[0];
+        assert.strictEqual(
+          conv.mapping['3'].message.fragments[0].content,
+          '_Вложения:_ no_size.txt — файл не входит в выгрузку'
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-23d',
+    name: 'вьюер рендерит строку вложений: <em>Вложения:</em> + размер + пометка',
+    run() {
+      withPlainWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const { api } = loadApp();
+        const conv = api.parseChunkContent(findChunkByChatId(readChunks(dir), ID_P).text).data[0];
+        const msg = api.getConversationMessages(conv)[0];
+        const html = api.parseContent(msg.parts[0].text);
+        assert.ok(/<em>Вложения:<\/em>/.test(html), 'нет метки «Вложения»:\n' + html);
+        assert.ok(html.indexOf('a.log (30,4 КБ)') !== -1, 'нет размера файла:\n' + html);
+        assert.ok(html.indexOf('файлы не входят в выгрузку') !== -1, 'нет пометки:\n' + html);
       });
     }
   }

@@ -41,8 +41,8 @@ TEXT_FRAGMENT_TYPES = ('REQUEST', 'RESPONSE', 'TEMPLATE_RESPONSE')
 INDEX_FILE = 'index.json'
 INDEX_SCHEMA = 1
 
-# Версия формата экспорта: при изменении формата старые чанки пересобираются (issue-p1-21, p1-22)
-EXPORT_VERSION = 3
+# Версия формата экспорта: при изменении формата старые чанки пересобираются (p1-21…p1-23)
+EXPORT_VERSION = 4
 
 # Сессия: chat_sessions/<uuid>.json
 SESSION_RE = re.compile(r'^chat_sessions/([0-9a-fA-F-]{36})\.json$')
@@ -497,6 +497,22 @@ def sources_block(sources):
     return '_Источники (веб-поиск):_\n\n' + '\n'.join(lines)
 
 
+def human_size(size):
+    """Размер файла для человека: «N Б», «X,X КБ», «X,X МБ»; иначе пустая строка (issue-p1-23)."""
+    try:
+        n = int(size)
+    except (TypeError, ValueError):
+        return ''
+    if n < 0:
+        return ''
+    if n < 1024:
+        return '%d Б' % n
+    kb = n / 1024.0
+    if kb < 1024:
+        return ('%.1f КБ' % kb).replace('.', ',')
+    return ('%.1f МБ' % (kb / 1024.0)).replace('.', ',')
+
+
 def message_text(msg, chat_id=None, images=None):
     """Текст сообщения для вьюера.
 
@@ -532,7 +548,7 @@ def message_text(msg, chat_id=None, images=None):
                 if fi.get('is_image') and url:
                     image_links.append('![%s](%s)' % (name, url))
                 else:
-                    plain_files.append(name)
+                    plain_files.append({'name': name, 'size': fi.get('file_size')})
         elif ftype and (ftype.startswith('TOOL_') or ftype in ('READ_LINK', 'PARTIAL_FILE_READ')):
             has_tools = True
         sources.extend(fragment_sources(fr))
@@ -553,7 +569,12 @@ def message_text(msg, chat_id=None, images=None):
     if image_links:
         text = (text + '\n\n' + '\n'.join(image_links)) if text else '\n'.join(image_links)
     if plain_files:
-        note = '_Вложения: %s_' % ', '.join(plain_files)
+        items = []
+        for pf in plain_files:
+            size = human_size(pf.get('size'))
+            items.append('%s (%s)' % (pf['name'], size) if size else pf['name'])
+        suffix = ' — файл не входит в выгрузку' if len(plain_files) == 1 else ' — файлы не входят в выгрузку'
+        note = '_Вложения:_ ' + ', '.join(items) + suffix
         text = (text + '\n\n' + note) if text else note
     return text
 
