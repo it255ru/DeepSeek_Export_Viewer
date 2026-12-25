@@ -14,6 +14,9 @@
 - Добавлен GitHub Actions workflow `.github/workflows/tests.yml`: guard-тесты блокирующие,
   тесты открытых issue — отчёт в Job Summary, `python3 -m py_compile convert.py`.
 - В `.gitignore` добавлен `__pycache__/`.
+- Добавлен каталог `data/` для архивов выгрузки DeepSeek: всё содержимое исключено из git
+  (`.gitignore`: `data/*`, `!data/.gitkeep`), сам каталог в репозитории — через `data/.gitkeep`.
+- Исправлена опечатка `data.hml` → `data.html` в `README.md` и `docs.md`.
 
 ### Исправления
 - **P0-01 / issue #1:** markdown-списки через `-` больше не рендерятся как YAML-код-блок.

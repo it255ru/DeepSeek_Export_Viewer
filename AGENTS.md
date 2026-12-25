@@ -8,6 +8,7 @@
 ```
 convert.py            # conversations.json -> data_###.js (чанки) + data.js
 data.html             # весь фронтенд: CSS + инлайн-скрипт + разметка (2767 строк)
+data/                 # архивы выгрузки DeepSeek (содержимое НЕ коммитится, в git только .gitkeep)
 issues/               # открытые дефекты: issue-<p0|p1>-<NN>-<slug>.md + README.md (индекс)
 tests/                # Node-тесты без зависимостей: node tests/run-tests.js
 images/, README.md, docs.md, CHANGELOG.md, LICENSE
@@ -27,6 +28,15 @@ python3 convert.py --chunk-size 1 --chunks-dir chanks   # нужен conversatio
 node tests/run-tests.js              # все тесты
 node tests/run-tests.js issue-p0-01  # фильтр по id
 node tests/run-tests.js guard-       # только регрессионные
+```
+
+Архивы выгрузки DeepSeek (zip с `conversations.json`) складывайте в `data/` — каталог
+целиком в `.gitignore` (в репозитории только `data/.gitkeep`). Пример работы с архивом
+из `data/`:
+
+```bash
+unzip -o data/<архив>.zip conversations.json -d data/
+python3 convert.py --input data/conversations.json --chunk-size 1 --chunks-dir data/chanks
 ```
 
 Красные тесты — это открытые issue (см. `issues/README.md`). Зелёные `guard-*` — уже
@@ -69,8 +79,10 @@ CI: `.github/workflows/tests.yml` (GitHub Actions, Node 20, `push`/`pull_request
 8. **Работает офлайн (частично):** без CDN должны продолжать работать просмотр и экспорт
    в Markdown; отсутствие Prism/JSZip не должно ломать страницу (проверки `window.Prism`,
    `window.JSZip` уже есть — сохранять их).
-9. Не коммитить и не создавать в репозитории `conversations.json`, `chanks/`, `data.js`,
-   `examples/` — они в `.gitignore`.
+9. Не коммитить в репозиторий `conversations.json`, `chanks/`, `data.js`, `examples/` и
+   содержимое `data/` (архивы выгрузки DeepSeek) — всё это в `.gitignore`; в `data/`
+   отслеживается только `data/.gitkeep`. Каталог `data/` — штатное место для архивов
+   выгрузки и распакованных `conversations.json`.
 
 ## Тесты: как устроены и как добавлять
 

@@ -3,3 +3,7 @@ chanks/
 conversations.json
 data.js
 __pycache__/
+# Архивы выгрузки DeepSeek: содержимое каталога data/ не коммитим
+# (оставляем только .gitkeep, чтобы каталог был в репозитории)
+data/*
+!data/.gitkeep
