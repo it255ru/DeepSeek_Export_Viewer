@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#22](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/22) |
-| Статус | ✅ Закрыт 25.12.2026 |
+| Статус | ✅ Закрыт 25.12.2026, коммит `2ed0398` |
 | Важность | **P1** — полнота диалогов (ссылки на источники) |
 | Компонент | `archives.py`: `message_text()` (`export`), `index.json` (`export_version` → 3); тесты `tests/archives.test.js` |
 | Тесты | `tests/archives.test.js` → `issue-p1-22a` … `issue-p1-22c` (сейчас красные) |
