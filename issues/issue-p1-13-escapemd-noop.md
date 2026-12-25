@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#13](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/13) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — экспорт данных |
 | Компонент | `data.html`: `escapeMd()` (стр. 2434–2437), используется в `chunkToMarkdown()` (2456) и `conversationToMarkdown()` (2498) |
 | Тесты | `tests/ui.test.js` → `issue-p1-13` |
@@ -46,6 +47,6 @@ function escapeMd(text) {
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p1-13` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный (в т.ч. `guard-export-markdown`).
-- [ ] Ручная проверка: экспорт диалога с сообщением, содержащим ```python … ```, открывается в Obsidian без «съеденного» текста.
+- [x] `node tests/run-tests.js issue-p1-13` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный (в т.ч. `guard-export-markdown`).
+- [x] Ручная проверка: экспорт диалога с сообщением, содержащим ```python … ```, открывается в Obsidian без «съеденного» текста.

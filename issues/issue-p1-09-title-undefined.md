@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#9](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/9) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — интерфейс |
 | Компонент | `data.html`: `renderConversation()` (стр. 2245–2285, строка 2249) |
 | Тесты | `tests/ui.test.js` → `issue-p1-09` |
@@ -40,5 +41,5 @@ div.innerHTML = "<h4>" + escapeHtml(title) + "<\/h4>";
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p1-09` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный.
+- [x] `node tests/run-tests.js issue-p1-09` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный.

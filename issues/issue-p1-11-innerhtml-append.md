@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#11](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/11) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — производительность/корректность DOM |
 | Компонент | `data.html`: `renderConversation()` (стр. 2245–2285, строка 2283) |
 | Тесты | `tests/ui.test.js` → `issue-p1-11` |
@@ -42,6 +43,6 @@ div.appendChild(endDiv);
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p1-11` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный.
-- [ ] Ручная проверка: «Конец диалога» отображается в конце каждого диалога.
+- [x] `node tests/run-tests.js issue-p1-11` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный.
+- [x] Ручная проверка: «Конец диалога» отображается в конце каждого диалога.

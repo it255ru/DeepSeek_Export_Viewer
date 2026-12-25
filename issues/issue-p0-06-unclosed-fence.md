@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#6](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/6) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P0** (внутри P0 — наименее критично, но чинится тем же кодом, что issue-p0-05) |
 | Компонент | `data.html`: `parseContent()` (стр. 1766–1822) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-06` |
@@ -37,5 +38,5 @@
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p0-06` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный.
+- [x] `node tests/run-tests.js issue-p0-06` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный.

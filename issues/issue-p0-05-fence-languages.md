@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#5](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/5) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P0** — ломает отображение диалогов |
 | Компонент | `data.html`: `parseContent()` (стр. 1766–1822), `languageMap` (726–741) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-05` |
@@ -48,5 +49,5 @@
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p0-05` — зелёный (5 кейсов).
-- [ ] `node tests/run-tests.js guard-` — зелёный.
+- [x] `node tests/run-tests.js issue-p0-05` — зелёный (5 кейсов).
+- [x] `node tests/run-tests.js guard-` — зелёный.

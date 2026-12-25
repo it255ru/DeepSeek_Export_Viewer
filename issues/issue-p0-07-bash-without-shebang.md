@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#7](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/7) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P0** — ломает отображение диалогов (заявленная в docs поддержка bash не работает) |
 | Компонент | `data.html`: `extractBashScripts()` (стр. 1502–1607), `isBashLine()` (1465–1499) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-07` |
@@ -51,6 +52,6 @@ if (trimmed.match(/^#!.*\b(bash|sh|zsh)\b/)) { ...; inScript = true; scriptConfi
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p0-07` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный.
-- [ ] Ручная проверка: текст из трёх строк прозы с `#` не превращается в bash-блок.
+- [x] `node tests/run-tests.js issue-p0-07` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный.
+- [x] Ручная проверка: текст из трёх строк прозы с `#` не превращается в bash-блок.

@@ -49,6 +49,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        margin-bottom: 12px;
       }
       .sidebar-title {
         margin: 0 0 12px 0;
@@ -57,9 +58,6 @@
       }
       .sidebar-header-top .sidebar-title {
         margin: 0;
-      }
-      .sidebar-header-top {
-        margin-bottom: 12px;
       }
       .search-box {
         position: relative;
@@ -315,31 +313,6 @@
         gap: 20px;
         max-width: 900px;
         margin: 0 auto;
-      }
-      .conversation {
-        border: 1px solid #ddd;
-        padding: 20px;
-        background-color: #fff;
-        border-radius: 8px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-      }
-      .conversation.alt {
-        background-color: #f7f9fc;
-      }
-      .conversation .dialog-start {
-        background-color: #fff3e0;
-        border-left: 4px solid #ff9800;
-      }
-      .conversation .dialog-start .author {
-        color: #e65100;
-      }
-      .dialog-end {
-        margin-top: 16px;
-        padding-top: 12px;
-        border-top: 2px dashed #ddd;
-        text-align: center;
-        color: #999;
-        font-size: 0.85em;
       }
       .message {
         white-space: pre-wrap;
@@ -730,6 +703,9 @@
           'sh': 'bash',
           'shell': 'bash',
           'zsh': 'bash',
+          'shell-session': 'bash',
+          'console': 'bash',
+          'text': 'plaintext',
           'yml': 'yaml',
           'dockerfile': 'docker',
           'cs': 'csharp',
@@ -831,6 +807,8 @@
 
       // Функция для преобразования markdown текста в HTML (без извлечения диаграмм)
       function parseMarkdownText(text) {
+          // Нормализуем переводы строк (CRLF/CR -> LF)
+          text = normalizeNewlines(text);
           // Сначала экранируем HTML в исходном тексте, но сохраняем markdown символы
           // Заменяем < > на безопасные версии там, где это не markdown
           text = text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1222,6 +1200,17 @@
           return /^\s*-\s+.+$/.test(line);
       }
 
+      // Структурные признаки YAML: вложенный отступ, список, ключ без значения, маркер "---".
+      // Без них авто-YAML не включается (issue-p0-03): строки вида "Note: ..." — это проза.
+      function isYamlStructuralLine(line) {
+          if (!line) return false;
+          if (/^\s{2,}\S/.test(line)) return true;
+          if (/^\s*-\s+.+$/.test(line)) return true;
+          if (/^\s*[A-Za-z_][\w.-]*\s*:\s*$/.test(line)) return true;
+          if (line.trim() === '---') return true;
+          return false;
+      }
+
       // Функция для извлечения YAML из текста
       function extractYamlBlocks(text) {
           var lines = text.split('\n');
@@ -1230,6 +1219,27 @@
           var inYaml = false;
           var yamlConfidence = 0;
           var startedByMarker = false;
+          var yamlStructural = false;
+
+          function flushYaml() {
+              if ((yamlConfidence >= 2 && yamlLines.length >= 2 && yamlStructural) || startedByMarker) {
+                  result.push({type: 'yaml', content: yamlLines.join('\n')});
+              } else {
+                  for (var q = 0; q < yamlLines.length; q++) {
+                      result.push({type: 'text', content: yamlLines[q]});
+                  }
+              }
+              yamlLines = [];
+              inYaml = false;
+              yamlConfidence = 0;
+              startedByMarker = false;
+              yamlStructural = false;
+          }
+
+          function pushYamlLine(line) {
+              yamlLines.push(line);
+              if (isYamlStructuralLine(line)) yamlStructural = true;
+          }
 
           for (var i = 0; i < lines.length; i++) {
               var line = lines[i];
@@ -1241,6 +1251,7 @@
                   startedByMarker = true;
                   yamlLines = [];
                   yamlConfidence = 2;
+                  yamlStructural = false;
                   continue;
               }
 
@@ -1250,14 +1261,16 @@
               if (!inYaml && isYaml) {
                   inYaml = true;
                   startedByMarker = false;
-                  yamlLines = [line];
+                  yamlLines = [];
+                  yamlStructural = false;
+                  pushYamlLine(line);
                   yamlConfidence = 1;
                   continue;
               }
 
               if (inYaml) {
                   if (isYaml) {
-                      yamlLines.push(line);
+                      pushYamlLine(line);
                       yamlConfidence++;
                   } else if (isEmpty) {
                       // Пустые строки внутри YAML, смотрим вперед
@@ -1271,18 +1284,7 @@
                       if (hasMoreYamlAhead) {
                           yamlLines.push(line);
                       } else {
-                          // Конец YAML
-                          if ((yamlConfidence >= 2 && yamlLines.length >= 2) || startedByMarker) {
-                              result.push({type: 'yaml', content: yamlLines.join('\n')});
-                          } else {
-                              for (var m = 0; m < yamlLines.length; m++) {
-                                  result.push({type: 'text', content: yamlLines[m]});
-                              }
-                          }
-                          yamlLines = [];
-                          inYaml = false;
-                          yamlConfidence = 0;
-                          startedByMarker = false;
+                          flushYaml();
                           result.push({type: 'text', content: line});
                       }
                   } else {
@@ -1295,20 +1297,9 @@
                           }
                       }
                       if (hasMoreYamlAhead2 && yamlConfidence >= 2) {
-                          yamlLines.push(line);
+                          pushYamlLine(line);
                       } else {
-                          // Конец YAML
-                          if ((yamlConfidence >= 2 && yamlLines.length >= 2) || startedByMarker) {
-                              result.push({type: 'yaml', content: yamlLines.join('\n')});
-                          } else {
-                              for (var p = 0; p < yamlLines.length; p++) {
-                                  result.push({type: 'text', content: yamlLines[p]});
-                              }
-                          }
-                          yamlLines = [];
-                          inYaml = false;
-                          yamlConfidence = 0;
-                          startedByMarker = false;
+                          flushYaml();
                           result.push({type: 'text', content: line});
                       }
                   }
@@ -1319,13 +1310,7 @@
 
           // Обрабатываем оставшийся YAML
           if (yamlLines.length > 0) {
-              if ((yamlConfidence >= 2 && yamlLines.length >= 2) || startedByMarker) {
-                  result.push({type: 'yaml', content: yamlLines.join('\n')});
-              } else {
-                  for (var q = 0; q < yamlLines.length; q++) {
-                      result.push({type: 'text', content: yamlLines[q]});
-                  }
-              }
+              flushYaml();
           }
 
           return result;
@@ -1347,7 +1332,6 @@
               /^\s*function\s+\w+/i,                         // function Foo
               /^\s*(if|elseif|else|foreach|for|while|switch|try|catch|finally)\b/i,
               /^\s*(Get|Set|New|Remove|Add|Clear|Enable|Disable|Start|Stop|Restart|Test|Invoke|Write|Read|Out|Select|Where|ForEach|Sort|Measure|Format)-\w+/i,
-              /\b-([A-Za-z]+)\b/,                            // параметры -Name
               /\b-eq\b|\b-ne\b|\b-gt\b|\b-lt\b|\b-ge\b|\b-le\b/i,
               /\b-contains\b|\b-notcontains\b|\b-like\b|\b-notlike\b|\b-match\b|\b-notmatch\b/i,
               /\|\s*Out-|\|\s*Select-|\|\s*Where-|\|\s*ForEach-/i
@@ -1360,6 +1344,20 @@
           return false;
       }
 
+      // «Ядро» PowerShell: командлет, переменная, param(), function или сравнение.
+      // Обязательный признак блока: одних параметров вида -Name недостаточно (issue-p0-02).
+      function isPowerShellCore(line) {
+          if (!line) return false;
+          var t = line.trim();
+          if (/^\$[A-Za-z_]\w*/.test(t)) return true;
+          if (/^param\s*\(/i.test(t)) return true;
+          if (/^function\s+\w+/i.test(t)) return true;
+          if (/^(Get|Set|New|Remove|Add|Clear|Enable|Disable|Start|Stop|Restart|Test|Invoke|Write|Read|Out|Select|Where|ForEach|Sort|Measure|Format)-\w+/i.test(t)) return true;
+          if (/\b-eq\b|\b-ne\b|\b-gt\b|\b-lt\b|\b-ge\b|\b-le\b/i.test(t)) return true;
+          if (/\|\s*(Out|Select|Where|ForEach)-/i.test(t)) return true;
+          return false;
+      }
+
       // Функция для извлечения PowerShell из текста
       function extractPowerShellBlocks(text) {
           var lines = text.split('\n');
@@ -1368,6 +1366,7 @@
           var inPs = false;
           var psConfidence = 0;
           var startedByMarker = false;
+          var psCore = false;
 
           for (var i = 0; i < lines.length; i++) {
               var line = lines[i];
@@ -1378,6 +1377,7 @@
                   startedByMarker = true;
                   psLines = [];
                   psConfidence = 2;
+                  psCore = false;
                   continue;
               }
 
@@ -1389,6 +1389,7 @@
                   startedByMarker = false;
                   psLines = [line];
                   psConfidence = 1;
+                  psCore = isPowerShellCore(line);
                   continue;
               }
 
@@ -1396,6 +1397,7 @@
                   if (isPs) {
                       psLines.push(line);
                       psConfidence++;
+                      if (isPowerShellCore(line)) psCore = true;
                   } else if (isEmpty) {
                       var hasMorePsAhead = false;
                       for (var k = i + 1; k < Math.min(i + 4, lines.length); k++) {
@@ -1407,7 +1409,7 @@
                       if (hasMorePsAhead) {
                           psLines.push(line);
                       } else {
-                          if ((psConfidence >= 2 && psLines.length >= 2) || startedByMarker) {
+                          if ((psConfidence >= 2 && psLines.length >= 2 && psCore) || startedByMarker) {
                               result.push({type: 'powershell', content: psLines.join('\n')});
                           } else {
                               for (var m = 0; m < psLines.length; m++) {
@@ -1418,6 +1420,7 @@
                           inPs = false;
                           psConfidence = 0;
                           startedByMarker = false;
+                          psCore = false;
                           result.push({type: 'text', content: line});
                       }
                   } else {
@@ -1430,8 +1433,9 @@
                       }
                       if (hasMorePsAhead2 && psConfidence >= 2) {
                           psLines.push(line);
+                          if (isPowerShellCore(line)) psCore = true;
                       } else {
-                          if ((psConfidence >= 2 && psLines.length >= 2) || startedByMarker) {
+                          if ((psConfidence >= 2 && psLines.length >= 2 && psCore) || startedByMarker) {
                               result.push({type: 'powershell', content: psLines.join('\n')});
                           } else {
                               for (var p = 0; p < psLines.length; p++) {
@@ -1442,6 +1446,7 @@
                           inPs = false;
                           psConfidence = 0;
                           startedByMarker = false;
+                          psCore = false;
                           result.push({type: 'text', content: line});
                       }
                   }
@@ -1451,7 +1456,7 @@
           }
 
           if (psLines.length > 0) {
-              if ((psConfidence >= 2 && psLines.length >= 2) || startedByMarker) {
+              if ((psConfidence >= 2 && psLines.length >= 2 && psCore) || startedByMarker) {
                   result.push({type: 'powershell', content: psLines.join('\n')});
               } else {
                   for (var q = 0; q < psLines.length; q++) {
@@ -1530,6 +1535,14 @@
                   continue;
               }
               
+              // Начало скрипта без shebang: не комментарий/заголовок и не YAML/Python (issue-p0-07)
+              if (!inScript && trimmed.indexOf('#') !== 0 && isBashLine(line) && !isYamlLine(line) && !isPythonLine(line)) {
+                  inScript = true;
+                  scriptLines = [line];
+                  scriptConfidence = 1;
+                  continue;
+              }
+
               if (inScript) {
                   var isBash = isBashLine(line);
                   var isEmpty = trimmed === '';
@@ -1764,62 +1777,94 @@
           return processTextWithDiagrams(text);
       }
 
+      // Нормализация переводов строк (CRLF/CR -> LF)
+      function normalizeNewlines(text) {
+          if (!text) return '';
+          return String(text).replace(/\r\n?/g, '\n');
+      }
+
+      // Открывающий фенс блока кода: ```язык / ~~~язык / ````язык
+      function matchFenceOpen(line) {
+          var m = line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*(.*)$/);
+          if (!m) return null;
+          return { marker: m[1], lang: m[2].trim() };
+      }
+
+      // Закрывающий фенс: тот же символ, длина не меньше открывающего
+      function isFenceClose(line, marker) {
+          var trimmed = line.replace(/^[ \t]+/, '').replace(/[ \t]+$/, '');
+          if (trimmed.length < marker.length) return false;
+          var ch = marker.charAt(0);
+          for (var i = 0; i < trimmed.length; i++) {
+              if (trimmed.charAt(i) !== ch) return false;
+          }
+          return true;
+      }
+
+      // Рендер блока кода (ASCII-диаграмма или подсветка по языку)
+      function renderCodeBlock(code, lang) {
+          var language = (lang || 'plaintext').toLowerCase();
+          if (isAsciiDiagram(code, language)) {
+              return '<pre class="ascii-diagram"><code>' + highlightAsciiDiagram(code) + '<\/code><\/pre>';
+          }
+          if (languageMap[language]) {
+              language = languageMap[language];
+          }
+          return '<pre class="language-' + language + '"><code class="language-' + language + '">' +
+                 escapeHtml(code) + '<\/code><\/pre>';
+      }
+
       // Функция для парсинга markdown-подобного текста с блоками кода
       function parseContent(text) {
-          // Регулярка для блоков кода ```язык\nкод\n```
-          var codeBlockRegex = /```(\w*)\n([\s\S]*?)```/g;
-          
+          text = normalizeNewlines(text);
+          var lines = text.split('\n');
           var result = '';
-          var lastIndex = 0;
-          var match;
-          
-          while ((match = codeBlockRegex.exec(text)) !== null) {
-              // Текст до блока кода
-              if (match.index > lastIndex) {
-                  var textBefore = text.substring(lastIndex, match.index);
-                  // Применяем markdown парсинг к тексту между блоками кода
-                  result += parseMarkdown(textBefore);
+          var textBuffer = [];
+          var i = 0;
+
+          while (i < lines.length) {
+              var open = matchFenceOpen(lines[i]);
+              if (!open) {
+                  textBuffer.push(lines[i]);
+                  i++;
+                  continue;
               }
-              
-              var lang = match[1].toLowerCase() || 'plaintext';
-              var code = match[2];
-              
-              // Проверяем, является ли это ASCII диаграммой
-              if (isAsciiDiagram(code, lang)) {
-                  // ASCII диаграмма - специальная обработка
-                  result += '<pre class="ascii-diagram"><code>' + 
-                            highlightAsciiDiagram(code) + '<\/code><\/pre>';
-              } else {
-                  // Маппинг языка
-                  if (languageMap[lang]) {
-                      lang = languageMap[lang];
-                  }
-                  
-                  // Блок кода с подсветкой
-                  result += '<pre class="language-' + lang + '"><code class="language-' + lang + '">' + 
-                            escapeHtml(code) + '<\/code><\/pre>';
+
+              // Текст до фенса
+              if (textBuffer.length > 0) {
+                  result += parseMarkdown(textBuffer.join('\n'));
+                  textBuffer = [];
               }
-              
-              lastIndex = match.index + match[0].length;
+
+              var lang = open.lang.split(/\s+/)[0] || 'plaintext';
+              var codeLines = [];
+              i++;
+              while (i < lines.length && !isFenceClose(lines[i], open.marker)) {
+                  codeLines.push(lines[i]);
+                  i++;
+              }
+              if (i < lines.length) {
+                  i++; // пропускаем закрывающий фенс
+              }
+              // Незакрытый фенс: остаток текста считается кодом
+              result += renderCodeBlock(codeLines.join('\n'), lang);
           }
-          
-          // Оставшийся текст после последнего блока кода
-          if (lastIndex < text.length) {
-              var remaining = text.substring(lastIndex);
-              result += parseMarkdown(remaining);
+
+          if (textBuffer.length > 0) {
+              result += parseMarkdown(textBuffer.join('\n'));
           }
-          
+
           // Если нет блоков кода, просто применяем markdown парсинг
           if (result === '') {
               result = parseMarkdown(text);
           }
-          
+
           // Обработка inline кода `код`
           result = result.replace(/`([^`]+)`/g, '<code>$1<\/code>');
-          
+
           // Убираем пустые параграфы
           result = result.replace(/<p><\/p>/g, '');
-          
+
           return result;
       }
 
@@ -1851,27 +1896,11 @@
       var modalEl = null;
       var modalTitleEl = null;
       var modalTextEl = null;
-      var chunksDir = 'chanks';
-
-      function pad3(num) {
-          var s = String(num);
-          while (s.length < 3) s = '0' + s;
-          return s;
-      }
 
       function setStatus(text) {
           if (statusLabel) statusLabel.textContent = text;
       }
       
-      function normalizeChunksDir(value) {
-          if (!value) return 'chanks';
-          var v = value.trim();
-          if (v === '') return 'chanks';
-          // Убираем завершающий /
-          if (v.endsWith('/')) v = v.slice(0, -1);
-          return v;
-      }
-
       function shortenTitle(text, maxLen) {
           if (!text) return 'Без названия';
           if (text.length <= maxLen) return text;
@@ -1922,6 +1951,10 @@
                   setActiveSidebar(idx);
               });
               sidebarList.appendChild(item);
+          }
+          // Сохраняем текущий фильтр поиска после перестроения списка (issue-p1-14)
+          if (sidebarSearch && sidebarSearch.value) {
+              filterSidebar(sidebarSearch.value);
           }
       }
 
@@ -1993,25 +2026,6 @@
           });
       }
 
-      function loadChunkMetaByIndex(index) {
-          return loadChunkFile(index).then(function(chunk) {
-              var title = 'Без названия';
-              var date = '';
-              var group = 'Без даты';
-              var dateShort = '';
-              if (chunk && chunk.length > 0) {
-                  title = chunk[0].title || title;
-                  var parts = chunk[0].inserted_at ? formatDateParts(chunk[0].inserted_at) : { display: '', group: 'Без даты' };
-                  date = parts.display || '';
-                  group = parts.group || 'Без даты';
-                  dateShort = parts.display ? parts.display.split(' ')[1] || parts.display : '';
-              }
-              return { index: index, title: title, date: date, group: group, dateShort: dateShort };
-          }).catch(function() {
-              return { index: index, title: 'Без названия', date: '', group: 'Без даты', dateShort: '' };
-          });
-      }
-
       function buildSidebarFromFiles(files) {
           sidebarBuildToken += 1;
           var token = sidebarBuildToken;
@@ -2030,34 +2044,6 @@
                       });
                   });
               })(i, files[i]);
-          }
-          seq.then(function() {
-              if (token !== sidebarBuildToken) return;
-              chunkMeta.sort(function(a, b) { return a.index - b.index; });
-              buildSidebarList(chunkMeta);
-              setProgress(false, 100);
-              if (sidebarStatus) sidebarStatus.textContent = 'Диалогов: ' + chunkMeta.length;
-          });
-      }
-
-      function buildSidebarFromIndexes(total) {
-          sidebarBuildToken += 1;
-          var token = sidebarBuildToken;
-          chunkMeta = [];
-          if (sidebarList) sidebarList.innerHTML = '';
-          setProgress(true, 0, 'Загрузка списка...');
-          var seq = Promise.resolve();
-          for (var i = 1; i <= total; i++) {
-              (function(idx) {
-                  seq = seq.then(function() {
-                      return loadChunkMetaByIndex(idx).then(function(meta) {
-                          if (token !== sidebarBuildToken) return;
-                          chunkMeta.push(meta);
-                          var pct = (idx / total) * 100;
-                          setProgress(true, pct, 'Загрузка списка: ' + idx + '/' + total);
-                      });
-                  });
-              })(i);
           }
           seq.then(function() {
               if (token !== sidebarBuildToken) return;
@@ -2148,107 +2134,19 @@
           modalEl.classList.remove('show');
       }
 
-      function buildChunkUrls(index) {
-          var filename = 'data_' + pad3(index) + '.js';
-          var urls = [];
-
-          var isAbsolute = chunksDir.indexOf('file://') === 0 ||
-                           chunksDir.indexOf('http://') === 0 ||
-                           chunksDir.indexOf('https://') === 0;
-
-          if (isAbsolute) {
-              urls.push(chunksDir + '/' + filename);
-          } else {
-              // Относительные варианты
-              urls.push('./' + chunksDir + '/' + filename);
-              urls.push(chunksDir + '/' + filename);
-          }
-
-          // Абсолютный путь из текущего URL
-          try {
-              var absUrl = new URL(chunksDir + '/' + filename, window.location.href).href;
-              urls.push(absUrl);
-          } catch (e) {
-              // ignore
-          }
-
-          // Убираем дубликаты
-          var unique = [];
-          for (var i = 0; i < urls.length; i++) {
-              if (unique.indexOf(urls[i]) === -1) unique.push(urls[i]);
-          }
-          return unique;
-      }
-
-      function loadChunkFromUrl(url) {
-          return new Promise(function(resolve, reject) {
-              var script = document.createElement('script');
-              script.src = url;
-              script.onload = function() {
-                  if (typeof jsonData !== 'undefined' && Array.isArray(jsonData)) {
-                      var chunk = jsonData;
-                      jsonData = undefined;
-                      resolve(chunk);
-                  } else {
-                      resolve([]);
-                  }
-                  script.remove();
-              };
-              script.onerror = function() {
-                  script.remove();
-                  reject(new Error('Chunk not found: ' + url));
-              };
-              document.head.appendChild(script);
-          });
-      }
-
       function loadChunkFile(index) {
-          if (fileChunks && fileChunks.length >= index) {
-              return loadChunkFromFile(fileChunks[index - 1]);
+          if (!fileChunks || !fileChunks[index - 1]) {
+              return Promise.reject(new Error('Chunk not found: ' + index));
           }
-          var urls = buildChunkUrls(index);
-          var lastError = null;
-
-          function tryNext(i) {
-              if (i >= urls.length) {
-                  return Promise.reject(lastError || new Error('Chunk not found'));
-              }
-              return loadChunkFromUrl(urls[i]).catch(function(err) {
-                  lastError = err;
-                  return tryNext(i + 1);
-              });
-          }
-
-          return tryNext(0);
-      }
-
-      function discoverChunks() {
-          var count = 0;
-          var firstChunk = null;
-
-          function tryIndex(i) {
-              return loadChunkFile(i).then(function(chunk) {
-                  if (chunk && chunk.length > 0) {
-                      count += 1;
-                      if (i === 1) {
-                          firstChunk = chunk;
-                      }
-                      return tryIndex(i + 1);
-                  }
-                  return { count: count, firstChunk: firstChunk };
-              }).catch(function() {
-                  return { count: count, firstChunk: firstChunk };
-              });
-          }
-
-          return tryIndex(1);
+          return loadChunkFromFile(fileChunks[index - 1]);
       }
 
       function renderConversation(conversation, root, indexInChunk) {
           var messages = getConversationMessages(conversation);
           var div = document.createElement("div");
           div.className = "conversation" + (indexInChunk % 2 === 1 ? " alt" : "");
-          div.innerHTML = "<h4>" + escapeHtml(conversation.title) + "<\/h4>";
+          var convTitle = conversation && conversation.title ? conversation.title : 'Без названия';
+          div.innerHTML = "<h4>" + escapeHtml(convTitle) + "<\/h4>";
           var timeline = document.createElement("div");
           timeline.className = "timeline";
 
@@ -2282,7 +2180,10 @@
               timeline.appendChild(item);
           }
           div.appendChild(timeline);
-          div.innerHTML += '<div class="dialog-end">Конец диалога<\/div>';
+          var endDiv = document.createElement('div');
+          endDiv.className = 'dialog-end';
+          endDiv.textContent = 'Конец диалога';
+          div.appendChild(endDiv);
           root.appendChild(div);
       }
 
@@ -2314,31 +2215,6 @@
               root.appendChild(container);
           }
           safeHighlight(container);
-      }
-
-      function removeChunkFromDom(chunkIndex) {
-          var root = document.getElementById("root");
-          var nodes = root.querySelectorAll('.chunk');
-          for (var i = 0; i < nodes.length; i++) {
-              if (nodes[i].getAttribute('data-chunk') === String(chunkIndex)) {
-                  root.removeChild(nodes[i]);
-                  return;
-              }
-          }
-      }
-
-      function enforceChunkWindow(direction) {
-          while (displayedChunks.length > 2) {
-              var toRemove;
-              if (direction === 'prepend') {
-                  // при показе предыдущих удаляем самый новый
-                  toRemove = displayedChunks.pop();
-              } else {
-                  // при загрузке новых удаляем самый старый
-                  toRemove = displayedChunks.shift();
-              }
-              removeChunkFromDom(toRemove);
-          }
       }
 
       function updateButtons() {
@@ -2433,9 +2309,13 @@
               .slice(0, 80);
       }
 
+      // Экранирование текста для Markdown-экспорта: нейтрализуем серии бэктиков,
+      // чтобы они не открывали фенс кода в Obsidian (issue-p1-13)
       function escapeMd(text) {
           if (!text) return '';
-          return text.replace(/```/g, '```');
+          return text.replace(/`{3,}/g, function(m) {
+              return m.split('').join('\u200b');
+          });
       }
 
       function chunkToMarkdown(conversations) {
@@ -2506,41 +2386,6 @@
           return lines.join('\n');
       }
 
-      function downloadCurrentChunkZip() {
-          if (displayedChunks.length === 0 || !allConversations.length) return;
-          if (!window.JSZip) {
-              showModal('Ошибка', 'JSZip не загружен. Проверьте доступ к CDN.');
-              return;
-          }
-          var chunkIndex = displayedChunks[displayedChunks.length - 1];
-          isZipping = true;
-          updateButtons();
-
-          var zip = new JSZip();
-          for (var i = 0; i < allConversations.length; i++) {
-              var conv = allConversations[i];
-              var title = conv && conv.title ? conv.title : 'dialog';
-              var fileName = sanitizeFileName((i + 1) + '_' + title) + '.md';
-              zip.file(fileName, conversationToMarkdown(conv));
-          }
-
-          zip.generateAsync({ type: 'blob' }).then(function(content) {
-              var url = URL.createObjectURL(content);
-              var link = document.createElement('a');
-              link.href = url;
-              link.download = sanitizeFileName('chunk_' + chunkIndex) + '.zip';
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
-              URL.revokeObjectURL(url);
-          }).catch(function() {
-              showModal('Ошибка', 'Не удалось сформировать ZIP');
-          }).finally(function() {
-              isZipping = false;
-              updateButtons();
-          });
-      }
-
       function downloadAllChunksZip() {
           if (!window.JSZip) {
               showModal('Ошибка', 'JSZip не загружен. Проверьте доступ к CDN.');
@@ -2601,7 +2446,7 @@
           downloadAllZipButton = document.getElementById('download-all-zip');
           exportToggle = document.getElementById('export-toggle');
           exportMenu = document.getElementById('export-menu');
-          statusLabel = document.getElementById('status');
+          statusLabel = document.getElementById('status') || document.getElementById('sidebar-status');
           sidebarList = document.getElementById('sidebar-list');
           sidebarSearch = document.getElementById('sidebar-search');
           sidebarStatus = document.getElementById('sidebar-status');
@@ -2619,11 +2464,6 @@
 
           if (modalOk) {
               modalOk.addEventListener('click', hideModal);
-          }
-
-          var saved = localStorage.getItem('chunksDir');
-          if (saved) {
-              chunksDir = normalizeChunksDir(saved);
           }
 
           if (downloadChunkButton) {

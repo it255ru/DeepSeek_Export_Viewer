@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/14) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — интерфейс/UX |
 | Компонент | `data.html`: `buildSidebarList()` (стр. 1891–1924), `filterSidebar()` (1938–1967), `handleChunkFileList()` (2376) |
 | Тесты | `tests/ui.test.js` → `issue-p1-14` |
@@ -35,6 +36,6 @@ if (sidebarSearch && sidebarSearch.value) {
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p1-14` — зелёный (после `buildSidebarList` скрыт неподходящий пункт).
-- [ ] `node tests/run-tests.js guard-` — зелёный.
-- [ ] Ручная проверка: ввести поиск → выбрать папку заново → список остаётся отфильтрованным.
+- [x] `node tests/run-tests.js issue-p1-14` — зелёный (после `buildSidebarList` скрыт неподходящий пункт).
+- [x] `node tests/run-tests.js guard-` — зелёный.
+- [x] Ручная проверка: ввести поиск → выбрать папку заново → список остаётся отфильтрованным.

@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#8](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/8) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P1** — интерфейс |
 | Компонент | `data.html`: `setupControls()` (стр. 2597–2678, строка 2602), `setStatus()` (1860–1862), разметка `<body>` (2708+) |
 | Тесты | `tests/ui.test.js` → `issue-p1-08` |
@@ -42,5 +43,5 @@ statusLabel = document.getElementById('status') || document.getElementById('side
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p1-08` — зелёный (`statusLabel` не null и `setStatus('…')` меняет видимый текст).
-- [ ] Ручная проверка: после «Открыть» статус в сайдбаре показывает «Загрузка...» → «Загружено: N».
+- [x] `node tests/run-tests.js issue-p1-08` — зелёный (`statusLabel` не null и `setStatus('…')` меняет видимый текст).
+- [x] Ручная проверка: после «Открыть» статус в сайдбаре показывает «Загрузка...» → «Загружено: N».

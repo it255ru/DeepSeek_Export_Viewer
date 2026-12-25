@@ -37,6 +37,37 @@
   (`archives.py`)».
 
 ### Исправления
+- **P0-02 / issue #2:** PowerShell-детектор: убрано общее правило `-Name` (ловило любые
+  дефисные латинские слова); блок признаётся только при наличии «ядра» PowerShell
+  (`$var`, командлет, `param(`, `function`, сравнение, конвейер) — `isPowerShellCore()`.
+- **P0-03 / issue #3:** авто-YAML включается только при структурных признаках
+  (`isYamlStructuralLine()`: вложенный отступ, список, ключ без значения, `---`);
+  строки «Note: …» / «Status: …» больше не превращаются в YAML-блок.
+- **P0-04 / issue #4:** нормализация переводов строк (`normalizeNewlines()`): CRLF/CR → LF
+  в `parseContent()` и `parseMarkdownText()` — фенсы и таблицы с `\r\n` работают.
+- **P0-05 / issue #5:** фенсы разбираются построчно (`matchFenceOpen()`/`isFenceClose()`):
+  поддерживаются c++, shell-session (→ bash), `~~~`, 4+ бэктиков, пробелы после языка;
+  маппинг `shell-session`/`console`/`text` в `languageMap`.
+- **P0-06 / issue #6:** незакрытый фенс трактуется как код до конца текста, маркер в вывод
+  не попадает.
+- **P0-07 / issue #7:** bash-скрипт без shebang распознаётся (старт по `isBashLine()`
+  с порогом ≥3 строк и ≥3 уверенности; строки-комментарии/заголовки и YAML/Python не стартуют).
+- **P1-08 / issue #8:** `setStatus()` снова работает: `statusLabel` берётся из `#status`
+  или `#sidebar-status`.
+- **P1-09 / issue #9:** в заголовке диалога фолбэк «Без названия» вместо «undefined».
+- **P1-10 / issue #10:** удалён мёртвый код (URL-загрузка `discoverChunks`/`buildChunkUrls`/
+  `loadChunkFromUrl`, `buildSidebarFromIndexes`, `loadChunkMetaByIndex`, окно чанков
+  `enforceChunkWindow`/`removeChunkFromDom`, `downloadCurrentChunkZip`, `chunksDir`/`pad3`/
+  `normalizeChunksDir` и чтение `localStorage['chunksDir']`); `loadChunkFile()` читает только
+  выбранные файлы через `FileReader`.
+- **P1-11 / issue #11:** `renderConversation()` больше не использует `innerHTML +=`:
+  «Конец диалога» добавляется через `createElement`/`appendChild`.
+- **P1-12 / issue #12:** удалены дублирующиеся селекторы в `<style>` (`.sidebar-header-top`,
+  `.conversation`, `.conversation.alt`, `.dialog-start`, `.dialog-start .author`, `.dialog-end`).
+- **P1-13 / issue #13:** `escapeMd()` нейтрализует серии бэктиков (вставляет U+200B) — экспорт
+  в Obsidian не ломается на ``` в тексте сообщения.
+- **P1-14 / issue #14:** `buildSidebarList()` заново применяет текущий фильтр поиска.
+- Итог: `node tests/run-tests.js` → **41 passed, 0 failed**; все 16 issue закрыты.
 - **P0-01 / issue #1:** markdown-списки через `-` больше не рендерятся как YAML-код-блок.
   `isYamlLine()` не считает `- item` началом YAML-блока; добавлена `isYamlListItem()` —
   строки списка принимаются только как продолжение уже открытого YAML-блока

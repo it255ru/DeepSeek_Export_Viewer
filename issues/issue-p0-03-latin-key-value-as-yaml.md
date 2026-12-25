@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#3](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/3) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P0** — ломает отображение диалогов |
 | Компонент | `data.html`: `isYamlLine()` (стр. 1203–1221), `extractYamlBlocks()` (1224–1330) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-03` |
@@ -43,9 +44,9 @@
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p0-03` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный (`guard-yaml-fence` — явный YAML остаётся YAML).
-- [ ] Проверить вручную блок:
+- [x] `node tests/run-tests.js issue-p0-03` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный (`guard-yaml-fence` — явный YAML остаётся YAML).
+- [x] Проверить вручную блок:
       ```
       key: value
       list:

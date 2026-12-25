@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#2](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/2) |
+| Статус | ✅ Закрыт 25.12.2026 |
 | Важность | **P0** — ломает отображение диалогов |
 | Компонент | `data.html`: `isPowerShellLine()` (стр. 1333–1359), `extractPowerShellBlocks()` (1362–1462), `processTextWithDiagrams()` (1610) |
 | Тесты | `tests/parsers.test.js` → `issue-p0-02` |
@@ -44,6 +45,6 @@
 
 ## Критерий приёмки
 
-- [ ] `node tests/run-tests.js issue-p0-02` — зелёный.
-- [ ] `node tests/run-tests.js guard-` — зелёный.
-- [ ] Проверить вручную: скрипт `Get-ChildItem -Path C:\ | Select-Object Name` по-прежнему в `<pre class="language-powershell">`.
+- [x] `node tests/run-tests.js issue-p0-02` — зелёный.
+- [x] `node tests/run-tests.js guard-` — зелёный.
+- [x] Проверить вручную: скрипт `Get-ChildItem -Path C:\ | Select-Object Name` по-прежнему в `<pre class="language-powershell">`.
