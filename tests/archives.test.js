@@ -225,6 +225,41 @@ function withThinkWorkdir(fn) {
   }
 }
 
+// ---- фикстуры для P1-22 (источники веб-поиска) ----
+
+const ID_S = 'dddddddd-1111-4111-8111-111111111111';
+
+function chatSources() {
+  return session(ID_S, 'Чат с источниками', AT, AT, [
+    userMsg(1, 'вопрос', AT),
+    assistantMsg(2, AT, [
+      { type: 'TOOL_SEARCH', status: 'FINISHED', stage_id: 1, queries: ['q'], results: [
+        { url: 'https://a.example/1', title: 'A1', site_name: 'Site A', signature: 'SIG' },
+        { url: 'https://a.example/1', title: 'A1 dup', site_name: 'Site A' },
+        { url: 'https://b.example/2', title: 'B2' }
+      ] },
+      { type: 'TOOL_OPEN', status: 'FINISHED', url: 'https://c.example/3', title: 'C3', site_name: 'Site C' },
+      { type: 'TOOL_IMAGE_SEARCH', status: 'FINISHED', results: [
+        { source_page_url: 'https://img.example/5', title: 'I5' }
+      ] },
+      { type: 'READ_LINK', results: [{ url: 'https://d.example/4', title: 'D4', signature: 'SIG2' }] },
+      { type: 'RESPONSE', content: 'ответ со ссылками' }
+    ])
+  ]);
+}
+
+function withSourcesWorkdir(fn) {
+  assert.ok(fs.existsSync(ARCHIVES_PY), 'нет archives.py — issue P1-22 ещё не реализован');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-src-'));
+  try {
+    fs.copyFileSync(ARCHIVES_PY, path.join(dir, 'archives.py'));
+    buildArchive(path.join(dir, 'data'), 'deepseek_data-2026-12-25.zip', [chatSources()], []);
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function readIndex(dir) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'chanks', 'index.json'), 'utf8'));
 }
@@ -570,7 +605,7 @@ module.exports = [
   },
   {
     id: 'issue-p1-17b',
-    name: 'export: mapping root → 1 → 2, REQUEST/RESPONSE, THINK блоком, без TOOL_SEARCH',
+    name: 'export: mapping root → 1 → 2, REQUEST/RESPONSE, THINK и источники блоком',
     run() {
       withWorkdir(function(dir) {
         runArchives(dir, ['export']);
@@ -584,12 +619,12 @@ module.exports = [
         assert.strictEqual(m['2'].message.fragments[0].type, 'RESPONSE');
         assert.strictEqual(
           m['2'].message.fragments[0].content,
-          '_Размышления:_\n\n> думаю\n\nответ',
-          'текст ассистента: блок размышлений + ответ (issue-p1-21)'
+          '_Размышления:_\n\n> думаю\n\nответ\n\n_Источники (веб-поиск):_\n\n- [Result 1](https://example.com/1)',
+          'текст ассистента: размышления + ответ + источники (issue-p1-21, p1-22)'
         );
         const raw = JSON.stringify(m);
         assert.ok(raw.indexOf('думаю') !== -1, 'THINK должен экспортироваться (issue-p1-21)');
-        assert.ok(raw.indexOf('Result 1') === -1, 'TOOL_SEARCH в текст не попадает');
+        assert.ok(raw.indexOf('SIG-1') === -1, 'signature не должен попадать в источники');
       });
     }
   },
@@ -917,9 +952,9 @@ module.exports = [
         assert.strictEqual(m['1'].message.fragments[0].content, 'вопрос');
         assert.strictEqual(
           m['2'].message.fragments[0].content,
-          '_Размышления:_\n\n> сначала подумаю\n> и ещё раз\n\nответ после размышления'
+          '_Размышления:_\n\n> сначала подумаю\n> и ещё раз\n\nответ после размышления\n\n' +
+          '_Источники (веб-поиск):_\n\n- [Result 1](https://example.com/r)'
         );
-        assert.ok(JSON.stringify(m).indexOf('Result 1') === -1, 'TOOL_SEARCH не должен попадать в текст');
       });
     }
   },
@@ -999,6 +1034,60 @@ module.exports = [
         assert.ok(/Полная пересборка/.test(out), 'ожидалась полная пересборка:\n' + out);
         const after = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
         assert.ok(after.export_version, 'export_version не записан после пересборки');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-22a',
+    name: 'источники веб-поиска экспортируются блоком «_Источники (веб-поиск):_»',
+    run() {
+      withSourcesWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_S).data[0];
+        const content = conv.mapping['2'].message.fragments[0].content;
+        const expected =
+          'ответ со ссылками\n\n' +
+          '_Источники (веб-поиск):_\n\n' +
+          '- [A1](https://a.example/1) — Site A\n' +
+          '- [B2](https://b.example/2)\n' +
+          '- [C3](https://c.example/3) — Site C\n' +
+          '- [I5](https://img.example/5)\n' +
+          '- [D4](https://d.example/4)';
+        assert.strictEqual(content, expected);
+        assert.ok(content.indexOf('A1 dup') === -1, 'дубль URL должен схлопываться');
+        assert.ok(JSON.stringify(conv).indexOf('SIG') === -1, 'signature не должен попадать');
+        assert.strictEqual(readIndex(dir).export_version, 3);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-22b',
+    name: 'вьюер рендерит блок источников: <em> + <ul> с полными ссылками',
+    run() {
+      withSourcesWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const { api } = loadApp();
+        const conv = api.parseChunkContent(findChunkByChatId(readChunks(dir), ID_S).text).data[0];
+        const msg = api.getConversationMessages(conv)[1];
+        const html = api.parseContent(msg.parts[0].text);
+        assert.ok(/<em>Источники \(веб-поиск\):<\/em>/.test(html), 'нет заголовка источников:\n' + html);
+        assert.ok(/<ul>/.test(html) && /<li>/.test(html), 'нет списка источников:\n' + html);
+        assert.ok(
+          html.indexOf('<a href="https://a.example/1" target="_blank">A1</a> — Site A') !== -1,
+          'нет ссылки на источник:\n' + html
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-22c',
+    name: 'сообщения без результатов поиска блок источников не получают',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_D1).data[0];
+        assert.strictEqual(conv.mapping['2'].message.fragments[0].content, 'одинаковый ответ');
+        assert.ok(JSON.stringify(conv.mapping).indexOf('_Источники') === -1);
       });
     }
   }

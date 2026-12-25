@@ -41,8 +41,8 @@ TEXT_FRAGMENT_TYPES = ('REQUEST', 'RESPONSE', 'TEMPLATE_RESPONSE')
 INDEX_FILE = 'index.json'
 INDEX_SCHEMA = 1
 
-# Версия формата экспорта: при изменении формата старые чанки пересобираются (issue-p1-21)
-EXPORT_VERSION = 2
+# Версия формата экспорта: при изменении формата старые чанки пересобираются (issue-p1-21, p1-22)
+EXPORT_VERSION = 3
 
 # Сессия: chat_sessions/<uuid>.json
 SESSION_RE = re.compile(r'^chat_sessions/([0-9a-fA-F-]{36})\.json$')
@@ -447,6 +447,56 @@ def quote_block(text):
     return '\n'.join('> ' + line for line in lines)
 
 
+def sanitize_md_text(text):
+    """Текст для подписи ссылки: без [ ] и переносов строк."""
+    text = (text or '').replace('[', '').replace(']', '')
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def sanitize_md_url(url):
+    """URL для markdown-ссылки: без пробелов и скобок (иначе ломает «[..](..)»)."""
+    url = (url or '').strip()
+    return url.replace(' ', '%20').replace('(', '%28').replace(')', '%29')
+
+
+def fragment_sources(fr):
+    """Источники из фрагмента: TOOL_OPEN.url и results[].url / source_page_url (issue-p1-22)."""
+    out = []
+    if fr.get('type') == 'TOOL_OPEN' and fr.get('url'):
+        out.append({'url': fr['url'], 'title': fr.get('title') or '', 'site': fr.get('site_name') or ''})
+    for res in fr.get('results') or []:
+        if not isinstance(res, dict):
+            continue
+        url = res.get('url') or res.get('source_page_url')
+        if url:
+            out.append({
+                'url': url,
+                'title': res.get('title') or '',
+                'site': res.get('site_name') or '',
+            })
+    return out
+
+
+def sources_block(sources):
+    """Блок «_Источники (веб-поиск):_» со списком ссылок (дедуп по URL, порядок сохраняется)."""
+    lines = []
+    seen = set()
+    for src in sources or []:
+        url = sanitize_md_url(src.get('url'))
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        site = sanitize_md_text(src.get('site'))
+        title = sanitize_md_text(src.get('title')) or site or 'ссылка'
+        line = '- [%s](%s)' % (title, url)
+        if site:
+            line += ' — ' + site
+        lines.append(line)
+    if not lines:
+        return ''
+    return '_Источники (веб-поиск):_\n\n' + '\n'.join(lines)
+
+
 def message_text(msg, chat_id=None, images=None):
     """Текст сообщения для вьюера.
 
@@ -454,12 +504,14 @@ def message_text(msg, chat_id=None, images=None):
     - THINK — блоком «_Размышления:_» с markdown-цитатой перед ответом (issue-p1-21);
     - сообщение ассистента без ответа (но с THINK или поиском/инструментами) не теряется:
       узел с блоком размышлений (если есть) и пометкой «_Ответ не сформирован (THINK/поиск)_»;
+    - источники веб-поиска — блоком «_Источники (веб-поиск):_» со списком ссылок (issue-p1-22);
     - картинки — markdown-изображениями (issue-p1-20), остальные вложения — «_Вложения: …_».
     """
     parts = []
     think_parts = []
     image_links = []
     plain_files = []
+    sources = []
     has_tools = False
     for fr in msg.get('fragments') or []:
         ftype = fr.get('type')
@@ -483,6 +535,7 @@ def message_text(msg, chat_id=None, images=None):
                     plain_files.append(name)
         elif ftype and (ftype.startswith('TOOL_') or ftype in ('READ_LINK', 'PARTIAL_FILE_READ')):
             has_tools = True
+        sources.extend(fragment_sources(fr))
 
     blocks = []
     think_text = quote_block('\n\n'.join(think_parts))
@@ -492,6 +545,9 @@ def message_text(msg, chat_id=None, images=None):
         blocks.append('\n\n'.join(parts))
     elif msg.get('role') != 'USER' and (think_text or has_tools):
         blocks.append(NO_ANSWER_MARKER)
+    src_block = sources_block(sources)
+    if src_block:
+        blocks.append(src_block)
 
     text = '\n\n'.join(blocks)
     if image_links:
