@@ -61,7 +61,11 @@ python3 convert.py --chunk-size 100 --chunks-dir chanks
 ```shell
 python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
 python3 archives.py duplicates  # -> data/meta/duplicates.md
+python3 archives.py export      # -> data/chanks/data_###.js (чанки для вьюера)
 ```
+
+`export` пишет по одному чату на чанк в формате вьюера (`mapping`, актуальные версии дублей,
+новые сначала); после него можно открыть `data.html` → «Открыть» → выбрать `data/chanks`.
 
 - `archives.json` — метаданные архивов (сессии, сообщения, вложения, `user_id`,
   `pinned_chats`, `chats_with_thinking`, `chats_with_search`, типы фрагментов, даты);

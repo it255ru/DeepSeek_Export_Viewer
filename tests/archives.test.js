@@ -11,6 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const { loadApp } = require('./load-app');
 
 const ROOT = path.join(__dirname, '..');
 const ARCHIVES_PY = path.join(ROOT, 'archives.py');
@@ -229,6 +230,24 @@ function scanAndRead(dir) {
   };
 }
 
+function readChunks(dir) {
+  const chunksDir = path.join(dir, 'data', 'chanks');
+  const files = fs.readdirSync(chunksDir).filter(f => /^data_\d+\.js$/.test(f)).sort();
+  return files.map(function(f) {
+    const text = fs.readFileSync(path.join(chunksDir, f), 'utf8');
+    assert.ok(text.indexOf('var jsonData = ') === 0, f + ': нет префикса "var jsonData = "');
+    const start = text.indexOf('[');
+    const end = text.lastIndexOf(']');
+    return { file: f, text: text, data: JSON.parse(text.slice(start, end + 1)) };
+  });
+}
+
+function findChunkByChatId(chunks, id) {
+  const found = chunks.find(c => c.data.some(conv => conv.id === id));
+  assert.ok(found, 'не найден чанк с чатом ' + id);
+  return found;
+}
+
 function findChat(meta, id) {
   const chat = meta.chats.find(c => c.id === id);
   assert.ok(chat, 'в data/meta/chats.jsonl нет чата ' + id);
@@ -435,6 +454,139 @@ module.exports = [
           assert.strictEqual(arch.chats_with_thinking, 1, file + ': chats_with_thinking');
           assert.strictEqual(arch.chats_with_search, 1, file + ': chats_with_search');
         }
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17a',
+    name: 'export: 8 чанков data/chanks/data_###.js, формат вьюера, новые сначала',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chunks = readChunks(dir);
+        assert.deepStrictEqual(
+          chunks.map(c => c.file),
+          ['data_001.js', 'data_002.js', 'data_003.js', 'data_004.js',
+           'data_005.js', 'data_006.js', 'data_007.js', 'data_008.js']
+        );
+        for (const c of chunks) {
+          assert.strictEqual(c.data.length, 1, c.file + ': ожидался 1 диалог');
+          const conv = c.data[0];
+          assert.ok(conv.title, c.file + ': нет title');
+          assert.ok(conv.inserted_at, c.file + ': нет inserted_at');
+          assert.ok(conv.mapping && conv.mapping.root, c.file + ': нет mapping.root');
+        }
+        assert.deepStrictEqual(
+          chunks.map(c => c.data[0].id),
+          [ID_D2, ID_D1, ID_B, ID_G, ID_F, ID_E, ID_C, ID_A]
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17b',
+    name: 'export: mapping root → 1 → 2, REQUEST/RESPONSE, без THINK и TOOL_SEARCH',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_A).data[0];
+        const m = conv.mapping;
+        assert.deepStrictEqual(m.root.children, ['1']);
+        assert.deepStrictEqual(m['1'].children, ['2']);
+        assert.strictEqual(m['1'].message.fragments[0].type, 'REQUEST');
+        assert.strictEqual(m['1'].message.fragments[0].content, 'привет');
+        assert.strictEqual(m['1'].message.inserted_at, AT);
+        assert.strictEqual(m['2'].message.fragments[0].type, 'RESPONSE');
+        assert.strictEqual(m['2'].message.fragments[0].content, 'ответ');
+        const raw = JSON.stringify(m);
+        assert.ok(raw.indexOf('думаю') === -1, 'THINK попал в экспорт');
+        assert.ok(raw.indexOf('Result 1') === -1, 'TOOL_SEARCH попал в экспорт');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17c',
+    name: 'export: для extended-чата берётся актуальная версия',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_B).data[0];
+        assert.strictEqual(conv.updated_at, '2026-12-01T09:00:05.000Z');
+        const nodeIds = Object.keys(conv.mapping).filter(k => k !== 'root').sort();
+        assert.deepStrictEqual(nodeIds, ['1', '2', '3', '4']);
+        assert.strictEqual(conv.mapping['4'].message.fragments[0].content, 'ответ 2');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17d',
+    name: 'export: вложения перечисляются в тексте сообщения',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_G).data[0];
+        const raw = JSON.stringify(conv.mapping);
+        assert.ok(raw.indexOf('image.png') !== -1, 'нет имени картинки');
+        assert.ok(raw.indexOf('doc.pdf') !== -1, 'нет имени документа');
+        assert.ok(raw.indexOf('Вложения') !== -1, 'нет строки «Вложения»');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17e',
+    name: 'export --chunk-size 3: 3 чанка (3+3+2), порядок сохранён',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export', '--chunk-size', '3']);
+        const chunks = readChunks(dir);
+        assert.deepStrictEqual(chunks.map(c => c.file), ['data_001.js', 'data_002.js', 'data_003.js']);
+        assert.deepStrictEqual(chunks.map(c => c.data.length), [3, 3, 2]);
+        assert.deepStrictEqual(chunks[0].data.map(c => c.id), [ID_D2, ID_D1, ID_B]);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17f',
+    name: 'export удаляет устаревшие чанки и не меняет архивы',
+    run() {
+      withWorkdir(function(dir) {
+        const dataDir = path.join(dir, 'data');
+        const before = {
+          a1: sha256File(path.join(dataDir, ARCH1)),
+          a2: sha256File(path.join(dataDir, ARCH2))
+        };
+        const chanks = path.join(dataDir, 'chanks');
+        fs.mkdirSync(chanks, { recursive: true });
+        fs.writeFileSync(path.join(chanks, 'data_999.js'), 'var jsonData = [];\n');
+        runArchives(dir, ['export']);
+        const files = fs.readdirSync(chanks).sort();
+        assert.strictEqual(files.indexOf('data_999.js'), -1, 'устаревший data_999.js не удалён');
+        assert.strictEqual(files.length, 8, 'ожидалось 8 чанков: ' + files.join(', '));
+        assert.deepStrictEqual(
+          {
+            a1: sha256File(path.join(dataDir, ARCH1)),
+            a2: sha256File(path.join(dataDir, ARCH2))
+          },
+          before,
+          'архивы изменились после export'
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-17g',
+    name: 'экспортированный чанк читается вьюером (parseChunkContent + getConversationMessages)',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chunk = findChunkByChatId(readChunks(dir), ID_A);
+        const { api } = loadApp();
+        const parsed = api.parseChunkContent(chunk.text);
+        assert.ok(parsed.data && parsed.data.length === 1, 'parseChunkContent не прочитал чанк: ' + parsed.error);
+        const messages = api.getConversationMessages(parsed.data[0]);
+        assert.deepStrictEqual(messages.map(m => m.author), ['user', 'ChatGPT']);
+        assert.deepStrictEqual(messages.map(m => m.parts[0].text), ['привет', 'ответ']);
+        assert.strictEqual(messages[0].inserted_at, AT);
       });
     }
   }

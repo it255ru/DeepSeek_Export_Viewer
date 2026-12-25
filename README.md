@@ -68,9 +68,18 @@ python3 archives.py scan
 # отчёт по дублям -> data/meta/duplicates.md
 python3 archives.py duplicates
 
-# явные пути
+# экспорт чатов в чанки для просмотра во вьюере -> data/chanks/data_###.js
+python3 archives.py export
+
+# явные пути / размер чанка
 python3 archives.py scan --data-dir data --out data/meta
+python3 archives.py export --chunk-size 1 --out data/chanks
 ```
+
+Экспорт (`export`) берёт актуальную версию каждого чата (max `updated_at`), пишет по одному
+чату на чанк `data/chanks/data_###.js` (новые сначала) в формате вьюера (`mapping`), удаляет
+прежние `data_*.js` в каталоге вывода. Для просмотра: открыть `data.html` → «Открыть» →
+выбрать `data/chanks`.
 
 Что получается в `data/meta/`:
 

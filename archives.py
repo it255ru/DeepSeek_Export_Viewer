@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-Метаданные архивов выгрузки DeepSeek (data/*.zip) и поиск дублей чатов.
+Архивы выгрузки DeepSeek (data/*.zip): метаданные, поиск дублей и экспорт для вьюера.
 
 Спецификация: docs/adr/0001-data-archives-metadata-and-duplicates.md
-Архивы читаются без распаковки (zipfile), по умолчанию из data/, результат — в data/meta/:
-  archives.json  — сводка по каждому архиву
-  chats.jsonl    — по строке на уникальный чат (id)
-  duplicates.md  — отчёт: дубли, дописанные версии, конфликты, совпадения заголовков
+Архивы читаются без распаковки (zipfile), по умолчанию из data/:
+  scan        -> data/meta/archives.json, data/meta/chats.jsonl
+  duplicates  -> data/meta/duplicates.md (дубли, дописанные версии, конфликты, заголовки)
+  export      -> data/chanks/data_###.js — чанки в формате вьюера (mapping)
 
 Запуск:
   python3 archives.py scan
   python3 archives.py duplicates
-  python3 archives.py scan --data-dir data --out data/meta
+  python3 archives.py export
+  python3 archives.py export --chunk-size 1 --out data/chanks
 """
 
 import argparse
@@ -29,7 +30,11 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 
 DEFAULT_DATA_DIR = 'data'
 DEFAULT_OUT_DIR = os.path.join('data', 'meta')
+DEFAULT_CHANKS_DIR = os.path.join('data', 'chanks')
 SCHEMA_VERSION = 1
+
+# Типы фрагментов, текст которых попадает в экспорт для вьюера
+TEXT_FRAGMENT_TYPES = ('REQUEST', 'RESPONSE', 'TEMPLATE_RESPONSE')
 
 # Сессия: chat_sessions/<uuid>.json
 SESSION_RE = re.compile(r'^chat_sessions/([0-9a-fA-F-]{36})\.json$')
@@ -407,6 +412,119 @@ def build_duplicates_report(archives_meta, chats):
     return '\n'.join(lines)
 
 
+def write_js_file(output_path, data):
+    """Файл чанка в формате вьюера: var jsonData = [ ... ];"""
+    parent = os.path.dirname(output_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    json_str = json.dumps(data, ensure_ascii=False, indent=4)
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write('var jsonData = %s;\n' % json_str)
+
+
+def message_text(msg):
+    """Текст сообщения для вьюера: REQUEST/RESPONSE/TEMPLATE_RESPONSE + список вложений."""
+    parts = []
+    files = []
+    for fr in msg.get('fragments') or []:
+        ftype = fr.get('type')
+        if ftype in TEXT_FRAGMENT_TYPES:
+            content = fr.get('content')
+            if content:
+                parts.append(content)
+        elif ftype == 'FILE':
+            for fi in fr.get('files') or []:
+                if isinstance(fi, dict) and fi.get('file_name'):
+                    files.append(fi['file_name'])
+    text = '\n\n'.join(parts)
+    if files:
+        note = '_Вложения: %s_' % ', '.join(files)
+        text = (text + '\n\n' + note) if text else note
+    return text
+
+
+def build_conversation(session):
+    """Сессия v3 -> диалог в формате вьюера (mapping: root -> msg1 -> msg2 -> ...)."""
+    mapping = {'root': {'children': []}}
+    prev_id = 'root'
+    for msg in session.get('messages') or []:
+        text = message_text(msg)
+        if not text:
+            continue
+        node_id = str(msg.get('id'))
+        mapping[node_id] = {
+            'message': {
+                'inserted_at': msg.get('inserted_at'),
+                'fragments': [{
+                    'type': 'REQUEST' if msg.get('role') == 'USER' else 'RESPONSE',
+                    'content': text,
+                }],
+            },
+            'children': [],
+        }
+        mapping[prev_id]['children'].append(node_id)
+        prev_id = node_id
+    return {
+        'id': session.get('id'),
+        'title': session.get('title') or 'Без названия',
+        'inserted_at': session.get('inserted_at'),
+        'updated_at': session.get('updated_at'),
+        'mapping': mapping,
+    }
+
+
+def cmd_export(args):
+    data_dir = os.path.join(script_dir, args.data_dir)
+    out_dir = os.path.join(script_dir, args.out)
+    sources = find_sources(data_dir)
+    if not sources:
+        print('Ошибка: в %s нет архивов (*.zip)' % rel_path(data_dir), file=sys.stderr)
+        return 1
+
+    # Актуальная версия чата: max(updated_at), затем max(message_count);
+    # при полном равенстве побеждает более поздний архив (sources отсортированы по имени).
+    active = {}
+    for file_name, src, path in sources:
+        try:
+            for name in src.names():
+                m = SESSION_RE.match(name)
+                if not m:
+                    continue
+                raw = json.loads(src.read(name).decode('utf-8'))
+                sid = raw.get('id') or m.group(1)
+                key = (raw.get('updated_at') or '', len(raw.get('messages') or []))
+                cur = active.get(sid)
+                if cur is None or key >= cur[0]:
+                    active[sid] = (key, raw)
+        finally:
+            src.close()
+        print('  %s: прочитано' % file_name, flush=True)
+
+    sessions = [v[1] for v in active.values()]
+    sessions.sort(key=lambda s: (s.get('inserted_at') or '', s.get('id') or ''), reverse=True)
+    conversations = [build_conversation(s) for s in sessions]
+
+    os.makedirs(out_dir, exist_ok=True)
+    removed = 0
+    for name in sorted(os.listdir(out_dir)):
+        if re.match(r'^data_\d+\.js$', name):
+            os.remove(os.path.join(out_dir, name))
+            removed += 1
+
+    chunk_size = max(1, int(args.chunk_size or 1))
+    chunks = 0
+    for idx in range(0, len(conversations), chunk_size):
+        chunk = conversations[idx:idx + chunk_size]
+        chunks += 1
+        write_js_file(os.path.join(out_dir, 'data_%03d.js' % chunks), chunk)
+
+    print('Чатов: %d, чанков: %d (размер %d) -> %s' % (
+        len(conversations), chunks, chunk_size, rel_path(out_dir)))
+    if removed:
+        print('Удалены устаревшие чанки: %d' % removed)
+    return 0
+
+
 def cmd_scan(args):
     data_dir = os.path.join(script_dir, args.data_dir)
     out_dir = os.path.join(script_dir, args.out)
@@ -478,7 +596,7 @@ def cmd_duplicates(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description='Метаданные архивов выгрузки DeepSeek (data/*.zip) и поиск дублей чатов')
+        description='Архивы выгрузки DeepSeek: метаданные, дубли чатов, экспорт в чанки вьюера')
     sub = parser.add_subparsers(dest='command')
     for name, help_text in (
         ('scan', 'собрать метаданные архивов и чатов (archives.json, chats.jsonl)'),
@@ -490,11 +608,21 @@ def main(argv=None):
         p.add_argument('--out', default=DEFAULT_OUT_DIR,
                        help='каталог для метаданных (по умолчанию %s)' % DEFAULT_OUT_DIR)
 
+    export_parser = sub.add_parser('export', help='экспортировать чаты в чанки data_###.js для вьюера')
+    export_parser.add_argument('--data-dir', default=DEFAULT_DATA_DIR,
+                              help='каталог с архивами (по умолчанию %s)' % DEFAULT_DATA_DIR)
+    export_parser.add_argument('--out', default=DEFAULT_CHANKS_DIR,
+                              help='каталог для чанков (по умолчанию %s)' % DEFAULT_CHANKS_DIR)
+    export_parser.add_argument('--chunk-size', type=int, default=1,
+                              help='сколько чатов в одном чанке (по умолчанию 1)')
+
     args = parser.parse_args(argv)
     if args.command == 'scan':
         return cmd_scan(args)
     if args.command == 'duplicates':
         return cmd_duplicates(args)
+    if args.command == 'export':
+        return cmd_export(args)
     parser.print_help()
     return 1
 

@@ -13,7 +13,7 @@
 
 ## Открытые
 
-Открытых issue нет — все 16 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
+Открытых issue нет — все 17 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
 из раздела «Порядок работы»: файл `issue-<p0|p1>-<NN>-<slug>.md` + красный тест.
 
 ## Порядок работы
@@ -46,15 +46,16 @@
 | 12 | [issue-p1-12-duplicate-css.md](issue-p1-12-duplicate-css.md) | [#12](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/12) | Дубли селекторов в `<style>` | `issue-p1-12` | 25.12.2026, `5ea0f93` |
 | 13 | [issue-p1-13-escapemd-noop.md](issue-p1-13-escapemd-noop.md) | [#13](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/13) | `escapeMd()` не экранирует ``` в экспорте | `issue-p1-13` | 25.12.2026, `5ea0f93` |
 | 14 | [issue-p1-14-search-filter-reset.md](issue-p1-14-search-filter-reset.md) | [#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/14) | Фильтр поиска сбрасывается при перестроении списка | `issue-p1-14` | 25.12.2026, `5ea0f93` |
+| 17 | [issue-p1-17-export-adapter.md](issue-p1-17-export-adapter.md) | [#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/17) | `archives.py export`: адаптер «архив DeepSeek (v3/v4) → `data_###.js`» для вьюера | `issue-p1-17a` … `issue-p1-17g` | 25.12.2026 |
 
 ## Статус на 25.12.2026
 
-Открытых issue нет. Закрыто 16 issue (P0: 01–07, P1: 08–16).
-`node tests/run-tests.js` → **41 passed, 0 failed** (13 guard-тестов + 28 приёмочных,
+Открытых issue нет. Закрыто 17 issue (P0: 01–07, P1: 08–17).
+`node tests/run-tests.js` → **48 passed, 0 failed** (13 guard-тестов + 35 приёмочных,
 все зелёные).
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#16](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#16). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#17). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,

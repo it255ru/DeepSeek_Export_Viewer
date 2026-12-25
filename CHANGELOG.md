@@ -36,6 +36,16 @@
 - `README.md`, `docs.md`, `AGENTS.md`: раздел «Архивы выгрузки в `data/` и метаданные
   (`archives.py`)».
 
+- **P1-17 / issue #17:** `archives.py export` — адаптер «архив DeepSeek (v3/v4 export) →
+  `data_###.js`»: актуальная версия каждого чата (max `updated_at`, затем max сообщений),
+  один чат на чанк (новые сначала), формат вьюера (`mapping`: `root → msg1 → msg2 → …`,
+  `USER` → `REQUEST`, `ASSISTANT` → `RESPONSE`), `THINK`/`TOOL_*` не экспортируются, вложения —
+  строкой `_Вложения: …_`; устаревшие `data_*.js` удаляются; `--chunk-size`, `--out`
+  (по умолчанию `data/chanks`). Прогон на реальных архивах: 290 чатов → 290 чанков (53 МБ),
+  чанки читаются вьюером. Тесты `tests/archives.test.js` (`issue-p1-17a` … `issue-p1-17g`,
+  включая интеграцию с `data.html`) зелёные.
+- `README.md`, `docs.md`, `AGENTS.md`, ADR-0001 (Follow-up): описание `archives.py export`.
+
 ### Исправления
 - **P0-02 / issue #2:** PowerShell-детектор: убрано общее правило `-Name` (ловило любые
   дефисные латинские слова); блок признаётся только при наличии «ядра» PowerShell
