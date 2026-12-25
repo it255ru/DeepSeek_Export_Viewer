@@ -1,0 +1,198 @@
+'use strict';
+
+// Тесты UI-логики и структуры data.html (issues P1 + guard-тесты).
+// Используют мини-DOM (tests/minidom.js) и загрузчик инлайн-скрипта.
+
+const assert = require('assert');
+const { loadApp } = require('./load-app');
+
+function load() {
+  const ctx = loadApp();
+  ctx.api.setupControls();
+  return ctx;
+}
+
+function makeConversation() {
+  return {
+    id: 'c1',
+    mapping: {
+      root: { children: ['n1'] },
+      n1: {
+        message: {
+          inserted_at: '2026-12-25T10:00:00',
+          fragments: [{ type: 'REQUEST', content: 'привет' }]
+        },
+        children: []
+      }
+    }
+  };
+}
+
+module.exports = [
+  {
+    id: 'issue-p1-08',
+    name: 'setStatus() обновляет видимый пользователю статус',
+    run() {
+      const { api, dom } = load();
+      const state = api.__state();
+      assert.ok(state.statusLabel, 'statusLabel = null: getElementById("status") не находит элемент');
+
+      api.setStatus('Проверка статуса');
+      const candidates = [dom.byId('status'), dom.byId('sidebar-status')].filter(Boolean);
+      const updated = candidates.some(el => el.textContent === 'Проверка статуса');
+      assert.ok(updated, 'после setStatus() ни #status, ни #sidebar-status не изменились');
+    }
+  },
+  {
+    id: 'issue-p1-09',
+    name: 'renderConversation подставляет "Без названия" при отсутствии title',
+    run() {
+      const { api, dom } = load();
+      const root = dom.document.createElement('div');
+      api.renderConversation(makeConversation(), root, 0);
+      const convEl = root.children[0];
+      const html = convEl.innerHTML;
+      assert.ok(!/undefined/.test(html), 'в разметке диалога выводится "undefined":\n' + html.slice(0, 200));
+      assert.ok(/Без названия/.test(html), 'нет фолбэка "Без названия":\n' + html.slice(0, 200));
+    }
+  },
+  {
+    id: 'issue-p1-10',
+    name: 'в data.html нет мёртвого кода (только определение, без вызовов)',
+    run() {
+      const { source } = loadApp();
+      const symbols = [
+        'discoverChunks',
+        'buildSidebarFromIndexes',
+        'loadChunkMetaByIndex',
+        'enforceChunkWindow',
+        'removeChunkFromDom',
+        'downloadCurrentChunkZip'
+      ];
+      const dead = symbols.filter(s => {
+        const n = (source.match(new RegExp('\\b' + s + '\\b', 'g')) || []).length;
+        return n === 1;
+      });
+      assert.deepStrictEqual(dead, [], 'мёртвые функции (есть только определение): ' + dead.join(', '));
+
+      const hasGet = /getItem\(\s*['"]chunksDir['"]\s*\)/.test(source);
+      const hasSet = /setItem\(\s*['"]chunksDir['"]/.test(source);
+      assert.ok(!hasGet || hasSet, 'chunksDir читается из localStorage, но никогда не сохраняется');
+    }
+  },
+  {
+    id: 'issue-p1-11',
+    name: 'renderConversation не использует innerHTML += (пере-сериализацию DOM)',
+    run() {
+      const { source } = loadApp();
+      assert.ok(!/innerHTML\s*\+=/.test(source), 'в коде остался innerHTML += — использовать appendChild');
+    }
+  },
+  {
+    id: 'issue-p1-12',
+    name: 'в <style> нет повторно определённых селекторов',
+    run() {
+      const { html } = loadApp();
+      const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+      assert.ok(styleMatch, 'не найден блок <style>');
+      const style = styleMatch[1];
+
+      const selectors = [];
+      const re = /^\s*([^{\n]+?)\s*\{/gm;
+      let m;
+      while ((m = re.exec(style)) !== null) {
+        const sel = m[1].trim().replace(/\s+/g, ' ');
+        if (!sel || sel.indexOf('/*') !== -1) continue;
+        selectors.push(sel);
+      }
+      const dups = Array.from(new Set(selectors.filter((s, i) => selectors.indexOf(s) !== i)));
+      assert.deepStrictEqual(dups, [], 'селекторы определены более одного раза: ' + dups.join(' | '));
+    }
+  },
+  {
+    id: 'issue-p1-13',
+    name: 'escapeMd нейтрализует тройные бэктики в экспорте Markdown',
+    run() {
+      const { api } = loadApp();
+      const out = api.escapeMd('текст ```python\nprint(1)\n``` конец');
+      assert.ok(out.indexOf('```') === -1, 'escapeMd не нейтрализует ```: ' + JSON.stringify(out));
+      assert.ok(/print\(1\)/.test(out), 'потеряно содержимое сообщения: ' + JSON.stringify(out));
+    }
+  },
+  {
+    id: 'issue-p1-14',
+    name: 'фильтр сайдбара сохраняется после перестроения списка',
+    run() {
+      const { api, dom } = load();
+      const search = dom.byId('sidebar-search');
+      const list = dom.byId('sidebar-list');
+      const items = [
+        { index: 1, title: 'Альфа диалог', group: '25.12.2026', dateShort: '10:00' },
+        { index: 2, title: 'Бета диалог', group: '25.12.2026', dateShort: '11:00' }
+      ];
+
+      api.buildSidebarList(items);
+      search.value = 'альфа';
+      api.filterSidebar('альфа');
+      // Имитация повторного выбора файлов: список перестраивается с нуля.
+      api.buildSidebarList(items);
+
+      const nodes = list.querySelectorAll('.sidebar-item');
+      assert.strictEqual(nodes.length, 2, 'ожидалось 2 пункта списка');
+      const hidden = nodes.filter(n => n.style.display === 'none');
+      assert.strictEqual(hidden.length, 1, 'фильтр сбросился после перестроения списка');
+      assert.ok(hidden[0].textContent.indexOf('Бета') !== -1, 'скрыт не тот пункт: ' + hidden[0].textContent);
+    }
+  },
+
+  // ---- guard-тесты: текущее корректное поведение ----
+
+  {
+    id: 'guard-export-markdown',
+    name: 'conversationToMarkdown формирует заголовок, роли и дату',
+    run() {
+      const { api } = loadApp();
+      const md = api.conversationToMarkdown(makeConversation());
+      assert.ok(/^# Без названия/.test(md), md);
+      assert.ok(/## User/.test(md), md);
+      assert.ok(/_25\.12\.2026 \d\d:\d\d_/.test(md), md);
+      assert.ok(/привет/.test(md), md);
+    }
+  },
+  {
+    id: 'guard-sanitize-filename',
+    name: 'sanitizeFileName убирает запрещённые символы и ограничивает длину',
+    run() {
+      const { api } = loadApp();
+      assert.strictEqual(api.sanitizeFileName('a/b\\c:d*e?f"g<h>i|j'), 'abcdefghij');
+      assert.strictEqual(api.sanitizeFileName(''), 'dialog');
+      assert.ok(api.sanitizeFileName('x'.repeat(200)).length <= 80);
+    }
+  },
+  {
+    id: 'guard-sidebar-build',
+    name: 'buildSidebarList создаёт группы по датам и пункты диалогов',
+    run() {
+      const { api, dom } = load();
+      const list = dom.byId('sidebar-list');
+      api.buildSidebarList([
+        { index: 1, title: 'Альфа', group: '24.12.2026', dateShort: '10:00' },
+        { index: 2, title: 'Бета', group: '25.12.2026', dateShort: '11:00' },
+        { index: 3, title: 'Гамма', group: '25.12.2026', dateShort: '12:00' }
+      ]);
+      assert.strictEqual(list.querySelectorAll('.sidebar-group').length, 2);
+      assert.strictEqual(list.querySelectorAll('.sidebar-item').length, 3);
+    }
+  },
+  {
+    id: 'guard-shorten-title',
+    name: 'shortenTitle даёт фолбэк и обрезает длинные заголовки',
+    run() {
+      const { api } = loadApp();
+      assert.strictEqual(api.shortenTitle('', 70), 'Без названия');
+      assert.strictEqual(api.shortenTitle('abc', 10), 'abc');
+      assert.strictEqual(api.shortenTitle('x'.repeat(100), 10).length, 10);
+    }
+  }
+];
+

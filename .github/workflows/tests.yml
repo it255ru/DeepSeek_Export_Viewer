@@ -1,0 +1,48 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Тесты (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Синтаксис convert.py
+        run: python3 -m py_compile convert.py
+
+      # Блокирующий шаг: регрессии в уже корректном поведении.
+      - name: Guard-тесты (обязательны)
+        run: node tests/run-tests.js guard-
+
+      # Информационный шаг: красные тесты = ещё открытые issue.
+      # Не валит сборку, чтобы main оставался зелёным по мере закрытия issue.
+      - name: Тесты открытых issue (отчёт)
+        continue-on-error: true
+        run: node tests/run-tests.js issue-
+
+      - name: Сводка в Job Summary
+        if: always()
+        run: node tests/run-tests.js --markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Полный вывод тестов в лог
+        if: always()
+        run: node tests/run-tests.js || true
