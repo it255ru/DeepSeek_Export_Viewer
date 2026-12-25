@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import zipfile
 from collections import Counter
@@ -426,10 +427,21 @@ def write_js_file(output_path, data):
         f.write('var jsonData = %s;\n' % json_str)
 
 
-def message_text(msg):
-    """Текст сообщения для вьюера: REQUEST/RESPONSE/TEMPLATE_RESPONSE + список вложений."""
+def safe_file_name(name):
+    """Безопасное имя файла вложения (без разделителей пути)."""
+    name = (name or 'file').replace('\\', '_').replace('/', '_').strip().strip('.')
+    return name or 'file'
+
+
+def message_text(msg, chat_id=None, images=None):
+    """Текст сообщения для вьюера: REQUEST/RESPONSE/TEMPLATE_RESPONSE + вложения.
+
+    Картинки, скопированные в <out>/files/<chat_id>/, вставляются markdown-изображениями
+    (вьюер рендерит их кликабельными <img>); остальные вложения — строкой «_Вложения: …_».
+    """
     parts = []
-    files = []
+    image_links = []
+    plain_files = []
     for fr in msg.get('fragments') or []:
         ftype = fr.get('type')
         if ftype in TEXT_FRAGMENT_TYPES:
@@ -438,21 +450,29 @@ def message_text(msg):
                 parts.append(content)
         elif ftype == 'FILE':
             for fi in fr.get('files') or []:
-                if isinstance(fi, dict) and fi.get('file_name'):
-                    files.append(fi['file_name'])
+                if not isinstance(fi, dict) or not fi.get('file_name'):
+                    continue
+                name = safe_file_name(fi['file_name'])
+                url = (images or {}).get(name)
+                if fi.get('is_image') and url:
+                    image_links.append('![%s](%s)' % (name, url))
+                else:
+                    plain_files.append(name)
     text = '\n\n'.join(parts)
-    if files:
-        note = '_Вложения: %s_' % ', '.join(files)
+    if image_links:
+        text = (text + '\n\n' + '\n'.join(image_links)) if text else '\n'.join(image_links)
+    if plain_files:
+        note = '_Вложения: %s_' % ', '.join(plain_files)
         text = (text + '\n\n' + note) if text else note
     return text
 
 
-def build_conversation(session):
+def build_conversation(session, chat_id=None, images=None):
     """Сессия v3 -> диалог в формате вьюера (mapping: root -> msg1 -> msg2 -> ...)."""
     mapping = {'root': {'children': []}}
     prev_id = 'root'
     for msg in session.get('messages') or []:
-        text = message_text(msg)
+        text = message_text(msg, chat_id, images)
         if not text:
             continue
         node_id = str(msg.get('id'))
@@ -477,8 +497,27 @@ def build_conversation(session):
     }
 
 
+def session_attachments(raw, archive_path):
+    """Вложения сессии, которые можно скопировать из архива (есть export_path)."""
+    out = []
+    for msg in raw.get('messages') or []:
+        for fr in msg.get('fragments') or []:
+            if fr.get('type') != 'FILE':
+                continue
+            for fi in fr.get('files') or []:
+                if not isinstance(fi, dict) or not fi.get('export_path'):
+                    continue
+                out.append({
+                    'export_path': fi['export_path'],
+                    'file_name': fi.get('file_name') or os.path.basename(fi['export_path']),
+                    'is_image': bool(fi.get('is_image')),
+                    'archive': archive_path,
+                })
+    return out
+
+
 def collect_active_sessions(data_dir):
-    """Читает все архивы и возвращает {id: (key, raw_session)} с актуальной версией чата."""
+    """Читает архивы: {id: {'key', 'session', 'attachments'}} — актуальная версия чата."""
     sources = find_sources(data_dir)
     if not sources:
         return None
@@ -493,8 +532,12 @@ def collect_active_sessions(data_dir):
                 sid = raw.get('id') or m.group(1)
                 key = (raw.get('updated_at') or '', len(raw.get('messages') or []))
                 cur = active.get(sid)
-                if cur is None or key >= cur[0]:
-                    active[sid] = (key, raw)
+                if cur is None or key >= cur['key']:
+                    active[sid] = {
+                        'key': key,
+                        'session': raw,
+                        'attachments': session_attachments(raw, path),
+                    }
         finally:
             src.close()
         print('  %s: прочитано' % file_name, flush=True)
@@ -574,8 +617,68 @@ def replace_conversation_in_chunk(path, conversation):
     write_js_file(path, conversations)
 
 
-def export_full(out_dir, sessions, chunk_size):
-    """Полная пересборка каталога чанков и индекса (первый запуск или --rebuild)."""
+class SourceCache:
+    """Ленивое повторное открытие архивов (для копирования вложений), по одному разу на архив."""
+
+    def __init__(self):
+        self._sources = {}
+
+    def get(self, archive_path):
+        src = self._sources.get(archive_path)
+        if src is None:
+            if archive_path.lower().endswith('.zip'):
+                src = ZipSource(archive_path)
+            else:
+                src = DirSource(archive_path)
+            self._sources[archive_path] = src
+        return src
+
+    def close(self):
+        for src in self._sources.values():
+            src.close()
+        self._sources = {}
+
+
+def copy_attachments(sources, out_dir, chat_id, attachments):
+    """Копирует картинки чата в <out>/files/<chat_id>/.
+
+    Возвращает {file_name: url относительно каталога скрипта} для markdown-ссылок.
+    """
+    images = {}
+    for att in attachments or []:
+        if not att.get('is_image'):
+            continue
+        name = safe_file_name(att.get('file_name'))
+        try:
+            data = sources.get(att['archive']).read(att['export_path'])
+        except (KeyError, OSError):
+            continue
+        target_dir = os.path.join(out_dir, 'files', chat_id)
+        os.makedirs(target_dir, exist_ok=True)
+        target = os.path.join(target_dir, name)
+        if not os.path.isfile(target) or os.path.getsize(target) != len(data):
+            with open(target, 'wb') as f:
+                f.write(data)
+        images[name] = os.path.relpath(target, script_dir).replace(os.sep, '/')
+    return images
+
+
+def attachments_present(out_dir, chat_id, attachments):
+    """True, если все картинки чата уже скопированы в <out>/files/<chat_id>/."""
+    for att in attachments or []:
+        if not att.get('is_image'):
+            continue
+        name = safe_file_name(att.get('file_name'))
+        if not os.path.isfile(os.path.join(out_dir, 'files', chat_id, name)):
+            return False
+    return True
+
+
+def export_full(out_dir, entries, chunk_size, sources):
+    """Полная пересборка каталога чанков, индекса и files/ (первый запуск или --rebuild)."""
+    files_dir = os.path.join(out_dir, 'files')
+    if os.path.isdir(files_dir):
+        shutil.rmtree(files_dir)
     removed = 0
     for name in sorted(os.listdir(out_dir)):
         if re.match(r'^data_\d+\.js$', name) or name == INDEX_FILE:
@@ -584,17 +687,22 @@ def export_full(out_dir, sessions, chunk_size):
 
     chats_index = {}
     chunks = 0
-    for idx in range(0, len(sessions), chunk_size):
-        chunk = sessions[idx:idx + chunk_size]
+    for idx in range(0, len(entries), chunk_size):
+        chunk = entries[idx:idx + chunk_size]
         chunks += 1
         file_name = 'data_%03d.js' % chunks
-        write_js_file(os.path.join(out_dir, file_name), [build_conversation(s) for s in chunk])
-        for session in chunk:
-            chats_index[session.get('id')] = index_entry(file_name, session)
+        conversations = []
+        for entry in chunk:
+            session = entry['session']
+            sid = session.get('id')
+            images = copy_attachments(sources, out_dir, sid, entry['attachments'])
+            conversations.append(build_conversation(session, sid, images))
+            chats_index[sid] = index_entry(file_name, session)
+        write_js_file(os.path.join(out_dir, file_name), conversations)
 
     save_index(out_dir, chats_index, chunk_size)
     print('Полная пересборка: чатов: %d, чанков: %d (размер %d) -> %s' % (
-        len(sessions), chunks, chunk_size, rel_path(out_dir)))
+        len(entries), chunks, chunk_size, rel_path(out_dir)))
     if removed:
         print('Удалены прежние файлы: %d' % removed)
     return 0
@@ -608,70 +716,88 @@ def cmd_export(args):
         print('Ошибка: в %s нет архивов (*.zip)' % rel_path(data_dir), file=sys.stderr)
         return 1
 
-    sessions = [v[1] for v in active.values()]
-    sessions.sort(key=lambda s: (s.get('inserted_at') or '', s.get('id') or ''), reverse=True)
+    entries = list(active.values())
+    entries.sort(
+        key=lambda e: (e['session'].get('inserted_at') or '', e['session'].get('id') or ''),
+        reverse=True,
+    )
     chunk_size = max(1, int(args.chunk_size or 1))
     os.makedirs(out_dir, exist_ok=True)
 
-    # Индекса нет или просили --rebuild -> полная пересборка
-    index = None if args.rebuild else load_index(out_dir)
-    if index is None:
-        return export_full(out_dir, sessions, chunk_size)
+    sources = SourceCache()
+    try:
+        # Индекса нет или просили --rebuild -> полная пересборка
+        index = None if args.rebuild else load_index(out_dir)
+        if index is None:
+            return export_full(out_dir, entries, chunk_size, sources)
 
-    chats_index = dict(index.get('chats') or {})
-    new_sessions = []
-    updated_sessions = []
-    unchanged = 0
-    for session in sessions:
-        sid = session.get('id')
-        entry = chats_index.get(sid)
-        current_hash = content_hash(session.get('messages') or [])
-        if entry is None:
-            new_sessions.append(session)
-        elif entry.get('content_hash') != current_hash:
-            updated_sessions.append(session)
-        else:
-            unchanged += 1
+        chats_index = dict(index.get('chats') or {})
+        new_entries = []
+        updated_entries = []
+        unchanged = 0
+        for entry in entries:
+            session = entry['session']
+            sid = session.get('id')
+            current_hash = content_hash(session.get('messages') or [])
+            stored = chats_index.get(sid)
+            if stored is None:
+                new_entries.append(entry)
+            elif stored.get('content_hash') != current_hash:
+                updated_entries.append(entry)
+            elif not attachments_present(out_dir, sid, entry['attachments']):
+                # картинки чата ещё не скопированы (например, после обновления версии) -> обновить
+                updated_entries.append(entry)
+            else:
+                unchanged += 1
 
-    next_number = max_chunk_number(out_dir) + 1
-    new_chunks = 0
+        next_number = max_chunk_number(out_dir) + 1
+        new_chunks = 0
 
-    for idx in range(0, len(new_sessions), chunk_size):
-        chunk = new_sessions[idx:idx + chunk_size]
-        file_name = 'data_%03d.js' % next_number
-        next_number += 1
-        new_chunks += 1
-        write_js_file(os.path.join(out_dir, file_name), [build_conversation(s) for s in chunk])
-        for session in chunk:
-            chats_index[session.get('id')] = index_entry(file_name, session)
-
-    for session in updated_sessions:
-        sid = session.get('id')
-        entry = chats_index.get(sid) or {}
-        file_name = entry.get('file')
-        conversation = build_conversation(session)
-        target = os.path.join(out_dir, file_name) if file_name else None
-        if target and os.path.isfile(target):
-            replace_conversation_in_chunk(target, conversation)
-        else:
+        for idx in range(0, len(new_entries), chunk_size):
+            chunk = new_entries[idx:idx + chunk_size]
             file_name = 'data_%03d.js' % next_number
             next_number += 1
             new_chunks += 1
-            write_js_file(os.path.join(out_dir, file_name), [conversation])
-        chats_index[sid] = index_entry(file_name, session)
+            conversations = []
+            for entry in chunk:
+                session = entry['session']
+                sid = session.get('id')
+                images = copy_attachments(sources, out_dir, sid, entry['attachments'])
+                conversations.append(build_conversation(session, sid, images))
+                chats_index[sid] = index_entry(file_name, session)
+            write_js_file(os.path.join(out_dir, file_name), conversations)
 
-    save_index(out_dir, chats_index, chunk_size)
-    print('Инкрементально: новых: %d, обновлено: %d, без изменений: %d (новых чанков: %d) -> %s' % (
-        len(new_sessions), len(updated_sessions), unchanged, new_chunks, rel_path(out_dir)))
-    if new_sessions:
-        print('Новые чаты:')
-        for session in new_sessions:
-            print('  + %s — %s' % (session.get('id'), session.get('title') or 'Без названия'))
-    if updated_sessions:
-        print('Обновлённые чаты:')
-        for session in updated_sessions:
-            print('  ~ %s — %s' % (session.get('id'), session.get('title') or 'Без названия'))
-    return 0
+        for entry in updated_entries:
+            session = entry['session']
+            sid = session.get('id')
+            stored = chats_index.get(sid) or {}
+            file_name = stored.get('file')
+            images = copy_attachments(sources, out_dir, sid, entry['attachments'])
+            conversation = build_conversation(session, sid, images)
+            target = os.path.join(out_dir, file_name) if file_name else None
+            if target and os.path.isfile(target):
+                replace_conversation_in_chunk(target, conversation)
+            else:
+                file_name = 'data_%03d.js' % next_number
+                next_number += 1
+                new_chunks += 1
+                write_js_file(os.path.join(out_dir, file_name), [conversation])
+            chats_index[sid] = index_entry(file_name, session)
+
+        save_index(out_dir, chats_index, chunk_size)
+        print('Инкрементально: новых: %d, обновлено: %d, без изменений: %d (новых чанков: %d) -> %s' % (
+            len(new_entries), len(updated_entries), unchanged, new_chunks, rel_path(out_dir)))
+        if new_entries:
+            print('Новые чаты:')
+            for entry in new_entries:
+                print('  + %s — %s' % (entry['session'].get('id'), entry['session'].get('title') or 'Без названия'))
+        if updated_entries:
+            print('Обновлённые чаты:')
+            for entry in updated_entries:
+                print('  ~ %s — %s' % (entry['session'].get('id'), entry['session'].get('title') or 'Без названия'))
+        return 0
+    finally:
+        sources.close()
 
 
 def cmd_scan(args):

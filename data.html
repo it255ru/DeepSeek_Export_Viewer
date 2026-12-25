@@ -838,11 +838,13 @@
           // Зачеркнутый текст ~~text~~
           text = text.replace(/~~([^~]+)~~/g, '<del>$1<\/del>');
           
+          // Изображения ![alt](url): кликабельные — открываются в полном размере (issue-p1-20).
+          // Важно: обрабатываем ДО обычных ссылок, иначе «[alt](url)» внутри «![…]» заберёт ссылка.
+          text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g,
+              '<a href="$2" target="_blank" rel="noopener noreferrer"><img src="$2" alt="$1" style="max-width:100%;"><\/a>');
+          
           // Ссылки [text](url)
           text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1<\/a>');
-          
-          // Изображения ![alt](url)
-          text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:100%;">');
           
           // Блоки цитат &gt; text (поскольку > уже экранирован)
           text = text.replace(/^&gt; (.+)$/gm, '<blockquote>$1<\/blockquote>');

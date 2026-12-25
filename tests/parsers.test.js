@@ -227,5 +227,16 @@ module.exports = [
       assert.ok(out.indexOf('href="https://example.com/docs/a/b/c/d/e/f/g/h/i/j/k/l/m"') !== -1, out);
       assert.ok(/>документацию<\/a>/.test(out), 'текст markdown-ссылки не должен сокращаться:\n' + out);
     }
+  },
+  {
+    id: 'issue-p1-20f',
+    name: 'markdown-картинка рендерится кликабельной ссылкой с <img> внутри',
+    run() {
+      const out = api().parseContent('Скриншот: ![image.png](data/chanks/files/x1/image.png)');
+      assert.ok(out.indexOf('<img src="data/chanks/files/x1/image.png"') !== -1, 'нет <img>:\n' + out);
+      assert.ok(out.indexOf('<a href="data/chanks/files/x1/image.png"') !== -1, 'картинка не кликабельная:\n' + out);
+      assert.ok(/<a [^>]*target="_blank"/.test(out), 'нет target="_blank":\n' + out);
+      assert.ok(out.indexOf('!<a') === -1, 'остался «!» перед ссылкой:\n' + out);
+    }
   }
 ];

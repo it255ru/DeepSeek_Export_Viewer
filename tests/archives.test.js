@@ -762,6 +762,90 @@ module.exports = [
         assert.deepStrictEqual(sha256Dir(chanks), before, 'файлы чанков изменились');
       });
     }
+  },
+  {
+    id: 'issue-p1-20a',
+    name: 'export копирует картинки чата в data/chanks/files/<chat_id>/',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const filesDir = path.join(dir, 'data', 'chanks', 'files');
+        const img = path.join(filesDir, ID_G, 'image.png');
+        assert.ok(fs.existsSync(img), 'нет скопированной картинки ' + img);
+        assert.strictEqual(fs.readFileSync(img, 'utf8'), 'PNG', 'содержимое не совпадает с архивом');
+        assert.ok(!fs.existsSync(path.join(filesDir, ID_G, 'doc.pdf')), 'не-картинка не должна копироваться');
+        assert.deepStrictEqual(fs.readdirSync(filesDir), [ID_G], 'ожидался каталог только с вложениями чата G');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-20b',
+    name: 'в чанке — markdown-картинка с путём, не-картинка — в «_Вложения: …_»',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chunk = findChunkByChatId(readChunks(dir), ID_G);
+        const raw = JSON.stringify(chunk.data[0].mapping);
+        const url = 'data/chanks/files/' + ID_G + '/image.png';
+        assert.ok(raw.indexOf('![image.png](' + url + ')') !== -1, 'нет markdown-картинки:\n' + raw.slice(0, 500));
+        assert.ok(raw.indexOf('_Вложения: doc.pdf_') !== -1, 'нет строки «_Вложения: doc.pdf_»');
+        assert.ok(raw.indexOf('data:image') === -1, 'не должно быть data:image');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-20c',
+    name: 'вьюер рендерит вложение как <img> с путём из чанка',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const chunk = findChunkByChatId(readChunks(dir), ID_G);
+        const { api } = loadApp();
+        const conv = api.parseChunkContent(chunk.text).data[0];
+        const msgs = api.getConversationMessages(conv);
+        const html = api.parseContent(msgs[0].parts[0].text);
+        assert.ok(
+          html.indexOf('<img src="data/chanks/files/' + ID_G + '/image.png"') !== -1,
+          'нет <img> в HTML:\n' + html
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-20d',
+    name: 'export --rebuild очищает устаревшие каталоги в files/ и копирует картинки заново',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const filesDir = path.join(dir, 'data', 'chanks', 'files');
+        fs.mkdirSync(path.join(filesDir, 'stale-chat'), { recursive: true });
+        fs.writeFileSync(path.join(filesDir, 'stale-chat', 'old.png'), 'OLD');
+        runArchives(dir, ['export', '--rebuild']);
+        assert.ok(!fs.existsSync(path.join(filesDir, 'stale-chat')), 'устаревший каталог не удалён');
+        assert.ok(fs.existsSync(path.join(filesDir, ID_G, 'image.png')), 'картинка не пересоздана после rebuild');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-20e',
+    name: 'инкрементальный export сохраняет files/ и восстанавливает пропавшую картинку',
+    run() {
+      withWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        const filesDir = path.join(dir, 'data', 'chanks', 'files');
+        const img = path.join(filesDir, ID_G, 'image.png');
+
+        let out = runArchives(dir, ['export']);
+        assert.ok(/обновлено: 0/.test(out), 'ожидалось «обновлено: 0»:\n' + out);
+        assert.ok(fs.existsSync(img), 'картинка пропала после повторного export');
+
+        fs.unlinkSync(img);
+        out = runArchives(dir, ['export']);
+        assert.ok(/обновлено: 1/.test(out), 'ожидалось «обновлено: 1» после потери картинки:\n' + out);
+        assert.ok(fs.existsSync(img), 'картинка не восстановлена');
+        assert.strictEqual(fs.readFileSync(img, 'utf8'), 'PNG');
+      });
+    }
   }
 ];
 

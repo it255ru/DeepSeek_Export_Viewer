@@ -49,14 +49,15 @@
 | 14 | [issue-p1-14-search-filter-reset.md](issue-p1-14-search-filter-reset.md) | [#14](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/14) | Фильтр поиска сбрасывается при перестроении списка | `issue-p1-14` | 25.12.2026, `5ea0f93` |
 | 17 | [issue-p1-17-export-adapter.md](issue-p1-17-export-adapter.md) | [#17](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/17) | `archives.py export`: адаптер «архив DeepSeek (v3/v4) → `data_###.js`» для вьюера | `issue-p1-17a` … `issue-p1-17g` | 25.12.2026, `997bf06` |
 | 19 | [issue-p1-19-incremental-export.md](issue-p1-19-incremental-export.md) | [#19](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/19) | Инкрементальный `export`: `index.json`, добор только новых чатов, `--rebuild` | `issue-p1-19a` … `issue-p1-19e` | 25.12.2026, `536edae` |
+| 20 | [issue-p1-20-attachments.md](issue-p1-20-attachments.md) | [#20](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/20) | Вложения в экспорте: копии картинок в `data/chanks/files/<chat_id>/`, кликабельные `<img>` | `issue-p1-20a` … `issue-p1-20f` | 25.12.2026 |
 
 ## Статус на 25.12.2026
 
-Открыт 1 issue (P1-18): `node tests/run-tests.js` → 55 passed, 2 failed (2 теста P1-18
-красные). Закрыто 18 issue (P0: 01–07, P1: 08–17, 19).
+Открыт 1 issue (P1-18): `node tests/run-tests.js` → 61 passed, 2 failed (2 теста P1-18
+красные). Закрыто 19 issue (P0: 01–07, P1: 08–17, 19, 20).
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#19](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#19). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#20](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#20). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,
