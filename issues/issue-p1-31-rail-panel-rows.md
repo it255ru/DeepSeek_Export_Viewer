@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#31](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/31) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `f9fa8cd` |
 | Важность | **P1** — UX перемотки (P1-29/P1-30) |
 | Компонент | `data.html` (CSS + JS), `tests/ui.test.js` |
 | Тесты | `issue-p1-31a` … `issue-p1-31c` (тест `issue-p1-30b` удалён — требование изменено) |
