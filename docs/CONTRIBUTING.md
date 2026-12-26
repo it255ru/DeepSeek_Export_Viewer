@@ -51,7 +51,7 @@ data/*.zip (выгрузка DeepSeek-V4.1-Flash-1214, export_format_version: 3)
 # требования: python3 (3.8+, проверено 3.10), node (18+, проверено v20.20.2), браузер
 cd DeepSeek_Export_Viewer-main
 
-node tests/run-tests.js            # все тесты: сейчас 94 passed, 0 failed
+node tests/run-tests.js            # все тесты: сейчас 102 passed, 0 failed
 node tests/run-tests.js guard-     # только регрессионные (их ломать нельзя)
 node tests/run-tests.js issue-p1-  # фильтр по подстроке id
 python3 -m py_compile archives.py convert.py
@@ -165,7 +165,8 @@ var jsonData = [
   `--meta`, `--out`);
 - `data.html`: DOM-идентификаторы (`sidebar-list`, `sidebar-search`, `sidebar-status`,
   `sidebar-progress`, `root`, `workspace`, `empty-state`, `chunks-picker`,
-  `chunks-picker-files`, `export-menu`, `modal`, `status`) — на них завязаны тесты и стили;
+  `chunks-picker-files`, `export-menu`, `modal`) — на них завязаны тесты и стили
+  (`statusLabel` — это `#sidebar-status`; список сверяет тест `issue-p1-28g`);
 - старые чанки должны открываться; формат `conversations.json` не менять.
 
 ### 4.5. Таблица «меняешь X → обнови Y»
@@ -415,7 +416,7 @@ var jsonData = [
   картинки.
 - `docs.md` — форматы и поведение по шагам (команда → файлы → что в них).
 - `README.md` — пользовательские сценарии и ограничения.
-- `issues/` — 27 закрытых задач с реальными примерами входа/выхода: лучший источник
+- `issues/` — 28 закрытых задач с реальными примерами входа/выхода: лучший источник
   «как это должно работать» (особенно P1-20…P1-27 — вложения, share, attach, реестр).
 - `CHANGELOG.md` — хронология решений.
 

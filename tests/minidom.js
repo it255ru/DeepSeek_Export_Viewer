@@ -195,17 +195,9 @@ function createMiniDom(html) {
     location: { href: 'file:///data.html' }
   };
 
-  const storage = new Map();
-  const localStorage = {
-    getItem(k) { return storage.has(String(k)) ? storage.get(String(k)) : null; },
-    setItem(k, v) { storage.set(String(k), String(v)); },
-    removeItem(k) { storage.delete(String(k)); }
-  };
-
   return {
     document,
     window,
-    localStorage,
     registry,
     byId(id) { return registry.get(id) || null; }
   };

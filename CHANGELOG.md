@@ -49,6 +49,29 @@
   `attach --file '<локальная копия>' --name '#!binbash.txt' --title Nextcloud` → запись
   заменена без дублей (`скопировано: 0`), `export` — `без изменений: 290`.
 
+### Чистка легаси (P1-28)
+
+- `data.html`: удалены 6 неиспользуемых CSS-классов (`.toolbar`, `.path-control`,
+  `.path-input`, `.btn-primary`, `.btn-ghost`, `.ascii-text` — следы удалённой панели
+  «путь/URL» и старого рендера ASCII); убран мёртвый `getElementById('status')`
+  (`statusLabel = #sidebar-status`); `<title>` → «DeepSeek Export Viewer» (был «ChatGPT
+  Data Export»); роль ассистента в `getConversationMessages` — `'assistant'` (было `'ChatGPT'`).
+- `archives.py`: у `message_text()` и `build_conversation()` убран неиспользуемый параметр
+  `chat_id`.
+- `tests/load-app.js`, `tests/minidom.js`: убран `localStorage` (приложение его не использует
+  после P1-10).
+- `DirSource` (распакованный архив в `data/<имя>/` с `manifest.json`) узаконен: тест
+  `guard-dirsource-unpacked` + абзац в `README.md`/`docs.md`.
+- `docs/CONTRIBUTING.md`: исправлен список DOM-id (вместо несуществующего `status` —
+  `sidebar-status`, сверяется тестом `issue-p1-28g`); `README.md`: уточнено, что `data.js`
+  (выход `convert.py`) вьюер не читает.
+- Новые тесты: `issue-p1-28a` (нет неиспользуемых CSS-классов), `issue-p1-28b` (все
+  `getElementById` — на существующие `id`), `issue-p1-28c` (`message_text` без `chat_id`),
+  `issue-p1-28d` (стенд без `localStorage`), `issue-p1-28e` (`<title>`),
+  `issue-p1-28f` (роль `assistant`), `issue-p1-28g` (DOM-id из CONTRIBUTING),
+  `guard-dirsource-unpacked`; обновлены ожидания в `tests/parsers.test.js` и
+  `tests/archives.test.js` (`'ChatGPT'` → `'assistant'`).
+
 ### Тесты
 
 - `tests/archives.test.js` → `issue-p1-24a` … `issue-p1-24f` (6 тестов) на локальной
@@ -57,7 +80,7 @@
   `issue-p1-25f` (attach, ссылки в export, блок в вьюере).
 - `tests/archives.test.js` → `issue-p1-26a` … `issue-p1-26c` (реестр/отчёт),
   `issue-p1-27a` … `issue-p1-27d` (локальные файлы по реестру, ошибки, смешанные записи).
-- Итог: `node tests/run-tests.js` → **94 passed, 0 failed** (15 guard + 79 приёмочных).
+- Итог: `node tests/run-tests.js` → **102 passed, 0 failed** (16 guard + 86 приёмочных).
 
 ### Документация
 

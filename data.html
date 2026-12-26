@@ -1,6 +1,6 @@
 <html>
 <head>
-    <title>ChatGPT Data Export</title>
+    <title>DeepSeek Export Viewer</title>
     <!-- Prism.js для подсветки синтаксиса -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
     <style>
@@ -159,31 +159,6 @@
         color: var(--text-muted);
         white-space: nowrap;
       }
-      .toolbar {
-        height: 64px;
-        background: var(--surface-color);
-        border-bottom: 1px solid var(--border-color);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 24px;
-        gap: 16px;
-      }
-      .path-control {
-        display: flex;
-        align-items: center;
-        flex: 1;
-        gap: 10px;
-        max-width: 640px;
-      }
-      .path-input {
-        width: 100%;
-        padding: 8px 12px;
-        border: 1px solid var(--border-color);
-        border-radius: 6px;
-        font-size: 13px;
-        background: var(--bg-color);
-      }
       .btn {
         padding: 8px 16px;
         border-radius: 6px;
@@ -201,16 +176,12 @@
         font-size: 12px;
         gap: 6px;
       }
-      .btn-primary { background-color: var(--primary-color); color: white; }
-      .btn-primary:hover { background-color: var(--primary-hover); }
       .btn-secondary {
         background-color: white;
         border-color: var(--border-color);
         color: var(--text-main);
       }
       .btn-secondary:hover { background-color: var(--bg-color); border-color: #cbd5e1; }
-      .btn-ghost { background: transparent; color: var(--text-muted); }
-      .btn-ghost:hover { background: #f1f5f9; color: var(--text-main); }
       .btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .action-group { display: flex; gap: 8px; }
       .dropdown {
@@ -538,9 +509,6 @@
       .ascii-arrow-char {
         color: #4ec9b0;
       }
-      .ascii-text {
-        color: #ce9178;
-      }
       /* Таблицы */
       .content table {
         border-collapse: collapse;
@@ -676,7 +644,7 @@
               if (node.message && node.message.fragments) {
                   for (var i = 0; i < node.message.fragments.length; i++) {
                       var fragment = node.message.fragments[i];
-                      var author = fragment.type === "REQUEST" ? "user" : "ChatGPT";
+                      var author = fragment.type === "REQUEST" ? "user" : "assistant";
                       if (fragment.content && fragment.content.length > 0) {
                           messages.push({
                               author: author,
@@ -2588,7 +2556,7 @@
           downloadAllZipButton = document.getElementById('download-all-zip');
           exportToggle = document.getElementById('export-toggle');
           exportMenu = document.getElementById('export-menu');
-          statusLabel = document.getElementById('status') || document.getElementById('sidebar-status');
+          statusLabel = document.getElementById('sidebar-status');
           sidebarList = document.getElementById('sidebar-list');
           sidebarSearch = document.getElementById('sidebar-search');
           sidebarStatus = document.getElementById('sidebar-status');

@@ -895,7 +895,7 @@ module.exports = [
         const parsed = api.parseChunkContent(chunk.text);
         assert.ok(parsed.data && parsed.data.length === 1, 'parseChunkContent не прочитал чанк: ' + parsed.error);
         const messages = api.getConversationMessages(parsed.data[0]);
-        assert.deepStrictEqual(messages.map(m => m.author), ['user', 'ChatGPT']);
+        assert.deepStrictEqual(messages.map(m => m.author), ['user', 'assistant']);
         assert.strictEqual(messages[0].parts[0].text, 'привет');
         assert.ok(
           /Размышления/.test(messages[1].parts[0].text) && /ответ/.test(messages[1].parts[0].text),
@@ -1973,6 +1973,53 @@ module.exports = [
           assert.ok(/обновлено: 1/.test(out), 'чат должен обновиться:\n' + out);
         });
       });
+    }
+  },
+
+  // ---- P1-28: чистка легаси ----
+  {
+    id: 'issue-p1-28c',
+    name: 'message_text не принимает неиспользуемый параметр chat_id',
+    run() {
+      const out = execFileSync('python3', ['-B', '-c',
+        'import inspect, archives; print(",".join(inspect.signature(archives.message_text).parameters))'],
+        { cwd: ROOT, encoding: 'utf8' });
+      const params = out.trim().split(',');
+      assert.ok(params.indexOf('chat_id') === -1, 'в message_text остался chat_id: ' + out.trim());
+      assert.ok(params.indexOf('attached') !== -1 && params.indexOf('message_index') !== -1,
+        'потеряны нужные параметры: ' + out.trim());
+      assert.ok(params.indexOf('msg') !== -1 && params.indexOf('images') !== -1,
+        'потеряны нужные параметры: ' + out.trim());
+    }
+  },
+  {
+    id: 'guard-dirsource-unpacked',
+    name: 'распакованный архив (каталог с manifest.json) читается scan и export',
+    run() {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-dirsrc-'));
+      try {
+        fs.copyFileSync(ARCHIVES_PY, path.join(dir, 'archives.py'));
+        const archDir = path.join(dir, 'data', 'deepseek_data-2026-12-25');
+        fs.mkdirSync(path.join(archDir, 'chat_sessions'), { recursive: true });
+        fs.writeFileSync(path.join(archDir, 'manifest.json'),
+          JSON.stringify({ export_format_version: 3 }));
+        fs.writeFileSync(path.join(archDir, 'user.json'), JSON.stringify(USER));
+        fs.writeFileSync(path.join(archDir, 'chat_sessions', ID_G + '.json'),
+          JSON.stringify(chatG()));
+        const imgPath = path.join(archDir, G_IMG_PATH.replace(/\//g, path.sep));
+        fs.mkdirSync(path.dirname(imgPath), { recursive: true });
+        fs.writeFileSync(imgPath, 'PNG');
+
+        const scanOut = runArchives(dir, ['scan']);
+        assert.ok(/сессий 1/.test(scanOut), 'scan не увидел распакованный архив:\n' + scanOut);
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_G).data[0];
+        assert.strictEqual(conv.title, 'Чат G');
+        assert.ok(fs.existsSync(path.join(dir, 'data', 'chanks', 'files', ID_G, 'image.png')),
+          'картинка из распакованного архива не скопирована');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     }
   }
 

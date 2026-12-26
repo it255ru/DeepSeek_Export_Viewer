@@ -162,7 +162,7 @@ module.exports = [
       const messages = api().getConversationMessages(conv);
       assert.strictEqual(messages.length, 2, JSON.stringify(messages));
       assert.strictEqual(messages[0].author, 'user');
-      assert.strictEqual(messages[1].author, 'ChatGPT');
+      assert.strictEqual(messages[1].author, 'assistant');
       assert.strictEqual(messages[0].parts[0].text, 'привет');
     }
   },

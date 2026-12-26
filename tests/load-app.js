@@ -64,8 +64,8 @@ function loadApp() {
     'sidebarList: sidebarList, sidebarSearch: sidebarSearch, chunkMeta: chunkMeta, ' +
     'displayedChunks: displayedChunks, allConversations: allConversations, totalChunks: totalChunks }; } };';
 
-  const factory = new Function('document', 'window', 'localStorage', 'console', source + tail);
-  const api = factory(dom.document, dom.window, dom.localStorage, console);
+  const factory = new Function('document', 'window', 'console', source + tail);
+  const api = factory(dom.document, dom.window, console);
 
   return { api, dom, html, source };
 }

@@ -75,5 +75,27 @@ module.exports = [
         assert.ok(/\|\s*Статус\s*\|/.test(text), 'закрытый issue ' + f + ' без строки «Статус» в шапке');
       }
     }
+  },
+  {
+    id: 'issue-p1-28g',
+    name: 'DOM-id, перечисленные в docs/CONTRIBUTING.md, есть в разметке data.html',
+    run() {
+      const contrib = fs.readFileSync(path.join(ROOT, 'docs', 'CONTRIBUTING.md'), 'utf8');
+      const html = fs.readFileSync(path.join(ROOT, 'data.html'), 'utf8');
+      const ids = new Set((html.match(/\bid="([^"]+)"/g) || []).map(s => s.slice(4, -1)));
+      const lines = contrib.split('\n');
+      const start = lines.findIndex(l => l.indexOf('DOM-идентификаторы') !== -1);
+      assert.ok(start !== -1, 'в CONTRIBUTING не найден список DOM-идентификаторов');
+      let block = lines[start];
+      for (let i = start + 1; i < lines.length; i++) {
+        block += ' ' + lines[i];
+        if (lines[i].indexOf('— на них') !== -1) break;
+      }
+      const listed = (block.match(/`([a-z][\w-]*)`/g) || []).map(s => s.slice(1, -1));
+      assert.ok(listed.length >= 5, 'список DOM-id в CONTRIBUTING слишком короткий: ' + listed.join(', '));
+      const missing = listed.filter(id => !ids.has(id));
+      assert.deepStrictEqual(missing, [], 'DOM-id из CONTRIBUTING отсутствуют в data.html: ' + missing.join(', '));
+    }
   }
+
 ];

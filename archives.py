@@ -745,7 +745,7 @@ def load_expected_files(meta_dir):
 
 
 
-def message_text(msg, chat_id=None, images=None, attached=None, message_index=None):
+def message_text(msg, images=None, attached=None, message_index=None):
     """Текст сообщения для вьюера.
 
     - REQUEST/RESPONSE/TEMPLATE_RESPONSE — основной текст;
@@ -826,12 +826,12 @@ def message_text(msg, chat_id=None, images=None, attached=None, message_index=No
     return text
 
 
-def build_conversation(session, chat_id=None, images=None, attached=None):
+def build_conversation(session, images=None, attached=None):
     """Сессия v3 -> диалог в формате вьюера (mapping: root -> msg1 -> msg2 -> ...)."""
     mapping = {'root': {'children': []}}
     prev_id = 'root'
     for message_index, msg in enumerate(session.get('messages') or []):
-        text = message_text(msg, chat_id, images, attached, message_index)
+        text = message_text(msg, images, attached, message_index)
         if not text:
             continue
         node_id = str(msg.get('id'))
@@ -1083,7 +1083,7 @@ def export_full(out_dir, entries, chunk_size, sources):
             sid = session.get('id')
             attached = attached_map.get(sid) or []
             images = copy_attachments(sources, out_dir, sid, entry['attachments'])
-            conversations.append(build_conversation(session, sid, images, attached))
+            conversations.append(build_conversation(session, images, attached))
             chats_index[sid] = index_entry(file_name, session, attached)
         write_js_file(os.path.join(out_dir, file_name), conversations)
 
@@ -1161,7 +1161,7 @@ def cmd_export(args):
                 sid = session.get('id')
                 attached = attached_map.get(sid) or []
                 images = copy_attachments(sources, out_dir, sid, entry['attachments'])
-                conversations.append(build_conversation(session, sid, images, attached))
+                conversations.append(build_conversation(session, images, attached))
                 chats_index[sid] = index_entry(file_name, session, attached)
             write_js_file(os.path.join(out_dir, file_name), conversations)
 
@@ -1172,7 +1172,7 @@ def cmd_export(args):
             stored = chats_index.get(sid) or {}
             file_name = stored.get('file')
             images = copy_attachments(sources, out_dir, sid, entry['attachments'])
-            conversation = build_conversation(session, sid, images, attached)
+            conversation = build_conversation(session, images, attached)
             target = os.path.join(out_dir, file_name) if file_name else None
             if target and os.path.isfile(target):
                 replace_conversation_in_chunk(target, conversation)

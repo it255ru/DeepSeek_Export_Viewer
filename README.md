@@ -172,7 +172,9 @@ python3 archives.py scan --data-dir data --out data/meta
 python3 archives.py export --chunk-size 1 --out data/chanks
 ```
 
-Архивы читаются **без распаковки** (`zipfile`), исходные zip не изменяются.
+Архивы читаются **без распаковки** (`zipfile`), исходные zip не изменяются. Поддерживаются
+и распакованные архивы: каталог `data/<имя>/` с `manifest.json` и `chat_sessions/`
+(`DirSource`, тест `guard-dirsource-unpacked`).
 
 - `data/meta/archives.json` — сводка по архиву: размер, `sha256`, `export_format_version`,
   `user_id`, число сессий/сообщений/вложений, `pinned_chats`, `chats_with_thinking`,
@@ -309,7 +311,8 @@ python3 convert.py --chunk-size 1     # data/conversations.json -> data/data.js 
 ```
 
 Пути по умолчанию (относительно каталога скрипта): вход `data/conversations.json`,
-выход `data/data.js`, чанки `data/chanks/`; недостающие каталоги создаются автоматически.
+выход `data/data.js`, чанки `data/chanks/`; недостающие каталоги создаются автоматически. `data/data.js` —
+одиночный файл для старых инструментов; вьюер его не читает (он грузит только `data_###.js`).
 Явные `--input`, `--output`, `--chunk-size`, `--chunks-dir` работают как раньше.
 Результат открывается в `data.html` так же — кнопкой «📂 Открыть» → `data/chanks`.
 
@@ -338,8 +341,8 @@ node tests/run-tests.js issue-p1-  # фильтр по id
 
 Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
 фикстуры-архивы собираются во временных каталогах, `archives.py share` проверяется на локальной
-HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **94 passed, 0 failed**
-(15 guard-тестов + 79 приёмочных); все 27 issue закрыты — см. `issues/README.md`.
+HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **102 passed, 0 failed**
+(16 guard-тестов + 86 приёмочных); все 28 issue закрыты — см. `issues/README.md`.
 
 ## Ограничения
 

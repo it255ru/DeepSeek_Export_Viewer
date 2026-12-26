@@ -35,7 +35,8 @@ API; формат архива `export_format_version: 3`); старый фор�
 ## Архивы выгрузки в `data/` и метаданные (`archives.py`)
 
 Архивы выгрузки DeepSeek (`deepseek_data-YYYY-MM-DD.zip`, `export_format_version: 3`)
-лежат в `data/` (каталог в `.gitignore`) и читаются без распаковки:
+лежат в `data/` (каталог в `.gitignore`) и читаются без распаковки (а также поддерживается
+распакованный каталог `data/<имя>/` с `manifest.json` — `DirSource`):
 
 ```shell
 python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl

@@ -4,6 +4,8 @@
 // Используют мини-DOM (tests/minidom.js) и загрузчик инлайн-скрипта.
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { loadApp } = require('./load-app');
 
 function load() {
@@ -231,7 +233,94 @@ module.exports = [
       assert.ok(!/attachments-block/.test(root2.children[0].innerHTML),
         'без вложений блок выводиться не должен:\n' + root2.children[0].innerHTML);
     }
+  },
+
+  // ---- P1-28: чистка легаси (мёртвый CSS/JS, chat_id, localStorage, title, assistant) ----
+  {
+    id: 'issue-p1-28a',
+    name: 'в <style> нет классов, которые не используются в разметке или скрипте',
+    run() {
+      const { html } = loadApp();
+      const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+      const rest = html.replace(style, '');
+      const classes = new Set();
+      const re = /\.([a-zA-Z][\w-]*)/g;
+      let m;
+      while ((m = re.exec(style)) !== null) classes.add(m[1]);
+      const unused = [];
+      for (const c of classes) {
+        const needle = new RegExp('(^|[^\\w-])' + c.replace(/-/g, '\\-') + '($|[^\\w-])');
+        if (!needle.test(rest)) unused.push(c);
+      }
+      assert.deepStrictEqual(unused, [], 'неиспользуемые CSS-классы: ' + unused.join(', '));
+    }
+  },
+  {
+    id: 'issue-p1-28b',
+    name: 'все getElementById в скрипте ссылаются на существующие id разметки',
+    run() {
+      const { html, source } = loadApp();
+      const ids = new Set((html.match(/\bid="([^"]+)"/g) || []).map(s => s.slice(4, -1)));
+      const looked = new Set();
+      const re = /getElementById\(\s*['"]([^'"]+)['"]\s*\)/g;
+      let m;
+      while ((m = re.exec(source)) !== null) looked.add(m[1]);
+      const missing = [];
+      for (const id of looked) if (!ids.has(id)) missing.push(id);
+      assert.deepStrictEqual(missing, [], 'getElementById на несуществующие id: ' + missing.join(', '));
+    }
+  },
+  {
+    id: 'issue-p1-28d',
+    name: 'тестовый стенд не передаёт в приложение localStorage',
+    run() {
+      for (const f of ['load-app.js', 'minidom.js']) {
+        const text = fs.readFileSync(path.join(__dirname, f), 'utf8');
+        assert.ok(text.indexOf('localStorage') === -1, f + ': осталось упоминание localStorage');
+      }
+    }
+  },
+  {
+    id: 'issue-p1-28e',
+    name: '<title> в data.html — «DeepSeek Export Viewer» (без ChatGPT)',
+    run() {
+      const { html } = loadApp();
+      const m = html.match(/<title>([^<]*)<\/title>/);
+      assert.ok(m, 'не найден <title>');
+      assert.strictEqual(m[1].trim(), 'DeepSeek Export Viewer');
+      assert.ok(!/ChatGPT/.test(m[1]), 'в <title> остался ChatGPT');
+    }
+  },
+  {
+    id: 'issue-p1-28f',
+    name: 'getConversationMessages: роль ассистента — assistant (не ChatGPT)',
+    run() {
+      const { api } = loadApp();
+      const conv = {
+        id: 'c1',
+        mapping: {
+          root: { children: ['1'] },
+          '1': {
+            message: {
+              inserted_at: '2026-12-25T10:00:00',
+              fragments: [{ type: 'REQUEST', content: 'вопрос' }]
+            },
+            children: ['2']
+          },
+          '2': {
+            message: {
+              inserted_at: '2026-12-25T10:00:05',
+              fragments: [{ type: 'RESPONSE', content: 'ответ' }]
+            },
+            children: []
+          }
+        }
+      };
+      const messages = api.getConversationMessages(conv);
+      assert.deepStrictEqual(messages.map(m => m.author), ['user', 'assistant']);
+    }
   }
+
 
 ];
 
