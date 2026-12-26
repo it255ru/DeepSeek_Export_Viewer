@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/28) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `e7d9ae7` |
 | Важность | **P1** — поддерживаемость (мёртвый код и легаси-остатки) |
 | Компонент | `data.html`, `archives.py`, `tests/load-app.js`, `tests/minidom.js`, `tests/parsers.test.js`, `tests/archives.test.js`, `docs/CONTRIBUTING.md` |
 | Тесты | `issue-p1-28a` … `issue-p1-28g`, `guard-dirsource-unpacked` |

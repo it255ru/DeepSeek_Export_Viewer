@@ -57,7 +57,7 @@
 | 25 | [issue-p1-25-attach-files.md](issue-p1-25-attach-files.md) | [#25](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/25) | `attach`: прикрепление скачанных файлов к чату (`attachments.json`), ссылки в `export`, блок в вьюере | `issue-p1-25a` … `issue-p1-25f` | 26.12.2026, `ddf6de0` |
 | 26 | [issue-p1-26-attachments-report.md](issue-p1-26-attachments-report.md) | [#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26) | Реестр ожидаемых файлов и отчёт «чаты с вложенными файлами» (`attachments.jsonl`/`.md`) | `issue-p1-26a` … `issue-p1-26c` | 26.12.2026, `29328bd` |
 | 27 | [issue-p1-27-attach-local-files.md](issue-p1-27-attach-local-files.md) | [#27](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/27) | `attach --file/--files-dir`: локальные файлы по реестру + фикс `attachments_hash` | `issue-p1-27a` … `issue-p1-27d` | 26.12.2026, `29328bd` |
-| 28 | [issue-p1-28-legacy-cleanup.md](issue-p1-28-legacy-cleanup.md) | [#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/28) | Чистка легаси: мёртвый CSS/JS, `chat_id`, `localStorage`, `DirSource`, `<title>`, роль `assistant` | `issue-p1-28a` … `issue-p1-28g`, `guard-dirsource-unpacked` | 26.12.2026, `HASH28` |
+| 28 | [issue-p1-28-legacy-cleanup.md](issue-p1-28-legacy-cleanup.md) | [#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/28) | Чистка легаси: мёртвый CSS/JS, `chat_id`, `localStorage`, `DirSource`, `<title>`, роль `assistant` | `issue-p1-28a` … `issue-p1-28g`, `guard-dirsource-unpacked` | 26.12.2026, `e7d9ae7` |
 
 ## Статус на 26.12.2026
 
