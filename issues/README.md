@@ -13,7 +13,7 @@
 
 ## Открытые
 
-Открытых issue нет — все 30 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
+Открытых issue нет — все 31 закрыта (см. «Закрытые» ниже). Новые заводятся по правилам
 из раздела «Порядок работы»: файл `issue-<p0|p1>-<NN>-<slug>.md` + красный тест.
 
 ## Порядок работы
@@ -60,14 +60,15 @@
 | 28 | [issue-p1-28-legacy-cleanup.md](issue-p1-28-legacy-cleanup.md) | [#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/28) | Чистка легаси: мёртвый CSS/JS, `chat_id`, `localStorage`, `DirSource`, `<title>`, роль `assistant` | `issue-p1-28a` … `issue-p1-28g`, `guard-dirsource-unpacked` | 26.12.2026, `e7d9ae7` |
 | 29 | [issue-p1-29-message-rail.md](issue-p1-29-message-rail.md) | [#29](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/29) | Перемотка по сообщениям (rail как в веб-чате DeepSeek): тики, панель превью, клик-скролл | `issue-p1-29a` … `issue-p1-29e` | 26.12.2026, `6c2f584` |
 | 30 | [issue-p1-30-rail-hover.md](issue-p1-30-rail-hover.md) | [#30](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/30) | Перемотка: панель по наведению (не пропадает при переходе курсора), без нативного тултипа, лента в экран | `issue-p1-30a` … `issue-p1-30c` | 26.12.2026, `2e3b190` |
+| 31 | [issue-p1-31-rail-panel-rows.md](issue-p1-31-rail-panel-rows.md) | [#31](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/31) | Перемотка: панель не сжимает пункты (~9 строк + прокрутка) и показывает подсказку `title` | `issue-p1-31a` … `issue-p1-31c` | 26.12.2026, `HASH31` |
 
 ## Статус на 26.12.2026
 
-Открытых issue нет. Закрыто 30 issue (P0: 01–07, P1: 08–30).
-`node tests/run-tests.js` → **110 passed, 0 failed** (16 guard + 94 приёмочных).
+Открытых issue нет. Закрыта 31 issue (P0: 01–07, P1: 08–31).
+`node tests/run-tests.js` → **112 passed, 0 failed** (16 guard + 96 приёмочных).
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#30](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#30). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#31](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#31). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,

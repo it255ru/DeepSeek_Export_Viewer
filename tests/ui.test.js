@@ -491,19 +491,6 @@ module.exports = [
     }
   },
   {
-    id: 'issue-p1-30b',
-    name: 'у тиков перемотки нет нативного тултипа (title)',
-    run() {
-      const { api, dom } = load();
-      api.renderMessageRail([makeConversation()]);
-      const rail = dom.byId('message-rail');
-      const ticks = rail.querySelectorAll('.rail-tick');
-      assert.strictEqual(ticks.length, 1);
-      assert.strictEqual(ticks[0].getAttribute('title'), null,
-        'у тика остался title — нативный тултип перекрывает панель');
-    }
-  },
-  {
     id: 'issue-p1-30c',
     name: 'CSS перемотки: показ панели по классу open, тики с ::before и flex, лента с max-height',
     run() {
@@ -516,6 +503,70 @@ module.exports = [
       assert.ok(/\.rail-tick::before\s*\{/.test(style), 'нет .rail-tick::before (видимая линия)');
       assert.ok(/\.rail-tick\s*\{[^}]*flex\s*:/.test(style), 'у .rail-tick нет flex-распределения');
       assert.ok(/\.message-rail\s*\{[^}]*max-height\s*:/.test(style), 'у .message-rail нет max-height');
+    }
+  },
+
+  // ---- P1-31: панель перемотки — строки не сжимаются, ~9 видимых + прокрутка, подсказка title ----
+  {
+    id: 'issue-p1-31a',
+    name: 'у тиков и строк панели есть всплывающая подсказка (title) с полным превью',
+    run() {
+      const { api, dom } = load();
+      const longText = 'а'.repeat(400);
+      const conv = {
+        id: 'c5',
+        mapping: {
+          root: { children: ['1'] },
+          '1': {
+            message: {
+              inserted_at: '2026-12-25T10:00:00',
+              fragments: [{ type: 'REQUEST', content: longText }]
+            },
+            children: []
+          }
+        }
+      };
+      api.renderMessageRail([conv]);
+      const rail = dom.byId('message-rail');
+      const tick = rail.querySelectorAll('.rail-tick')[0];
+      const row = rail.querySelectorAll('.rail-panel-item')[0];
+      const expected = api.messagePreviewText(longText, 240);
+      assert.strictEqual(tick.getAttribute('title'), expected, 'у тика нет подсказки title');
+      assert.strictEqual(row.getAttribute('title'), expected, 'у строки панели нет подсказки title');
+      assert.ok(expected.length <= 240 && /…$/.test(expected),
+        'подсказка должна быть обрезана до 240 символов: ' + expected.length);
+    }
+  },
+  {
+    id: 'issue-p1-31b',
+    name: 'messagePreviewText: лимит длины задаётся параметром (по умолчанию 60)',
+    run() {
+      const { api } = loadApp();
+      assert.strictEqual(api.messagePreviewText('x'.repeat(100)).length, 60);
+      const long = api.messagePreviewText('x'.repeat(400), 240);
+      assert.strictEqual(long.length, 240);
+      assert.ok(/…$/.test(long), 'длинный текст должен обрезаться с «…»');
+    }
+  },
+  {
+    id: 'issue-p1-31c',
+    name: 'CSS панели перемотки: строки не сжимаются, ~9 строк (max-height), gap, прокрутка',
+    run() {
+      const { html } = loadApp();
+      const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+      const item = /\.rail-panel-item\s*\{([^}]*)\}/.exec(style);
+      assert.ok(item, 'нет правила .rail-panel-item');
+      assert.ok(/flex\s*:\s*0\s+0\s+auto|flex-shrink\s*:\s*0/.test(item[1]),
+        'строка панели сжимается flex-ом: ' + item[1].replace(/\s+/g, ' '));
+      const panel = /\.rail-panel\s*\{([^}]*)\}/.exec(style);
+      assert.ok(panel, 'нет правила .rail-panel');
+      const mh = /max-height\s*:\s*(\d+)px/.exec(panel[1]);
+      assert.ok(mh, 'у .rail-panel нет max-height в px: ' + panel[1].replace(/\s+/g, ' '));
+      const px = parseInt(mh[1], 10);
+      assert.ok(px >= 200 && px <= 340,
+        'max-height должен быть ~9 строк (200–340px), а не ' + px);
+      assert.ok(/gap\s*:/.test(panel[1]), 'нет gap между пунктами панели');
+      assert.ok(/overflow-y\s*:\s*auto/.test(panel[1]), 'нет прокрутки (overflow-y: auto) панели');
     }
   }
 

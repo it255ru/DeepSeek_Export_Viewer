@@ -49,6 +49,21 @@
   `attach --file '<локальная копия>' --name '#!binbash.txt' --title Nextcloud` → запись
   заменена без дублей (`скопировано: 0`), `export` — `без изменений: 290`.
 
+### Перемотка: панель строк и подсказка (P1-31)
+
+- `data.html`: `.rail-panel-item` больше не сжимается flex-ом (`flex: 0 0 auto; min-height:
+  22px`), у панели `max-height: 268px` (~9 строк) и `gap: 2px` — лишние строки уходят в
+  прокрутку (`overflow-y: auto`), а не наезжают друг на друга (на 388 сообщениях было 388
+  сплющенных строк без скролла).
+- Подсказка `title` (нативный тултип) снова на тике и на строке панели: `buildRailItems`
+  добавляет `tooltip = messagePreviewText(text, 240)`; `messagePreviewText(text, maxLen)`
+  получил второй параметр (по умолчанию 60).
+- Тесты: `issue-p1-31a` (`title` у тика и строки = подсказка до 240 символов),
+  `issue-p1-31b` (лимит превью параметром), `issue-p1-31c` (CSS: `flex: 0 0 auto`,
+  `max-height` 200–340px, `gap`, `overflow-y: auto`); тест `issue-p1-30b` («у тиков нет
+  title») удалён — требование изменено.
+- Документация: `docs.md` (интерфейс), `docs/CONTRIBUTING.md`.
+
 ### Перемотка: наведение и панель (P1-30)
 
 - `data.html`: панель превью открывается по наведению через JS-класс `open` (а не CSS `:hover`):
@@ -114,7 +129,7 @@
   `issue-p1-25f` (attach, ссылки в export, блок в вьюере).
 - `tests/archives.test.js` → `issue-p1-26a` … `issue-p1-26c` (реестр/отчёт),
   `issue-p1-27a` … `issue-p1-27d` (локальные файлы по реестру, ошибки, смешанные записи).
-- Итог: `node tests/run-tests.js` → **110 passed, 0 failed** (16 guard + 94 приёмочных).
+- Итог: `node tests/run-tests.js` → **112 passed, 0 failed** (16 guard + 96 приёмочных).
 
 ### Документация
 
