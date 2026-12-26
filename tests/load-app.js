@@ -40,6 +40,11 @@ const EXPORTS = [
   'formatFileSize',
   'parseAttachmentsIndex',
   'attachmentsHtml',
+  'messagePreviewText',
+  'buildRailItems',
+  'renderMessageRail',
+  'setRailActive',
+  'scrollToMessage',
   'shortenTitle'
 ];
 

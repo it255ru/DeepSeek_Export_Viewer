@@ -13,7 +13,7 @@
 
 ## Открытые
 
-Открытых issue нет — все 28 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
+Открытых issue нет — все 29 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
 из раздела «Порядок работы»: файл `issue-<p0|p1>-<NN>-<slug>.md` + красный тест.
 
 ## Порядок работы
@@ -58,14 +58,15 @@
 | 26 | [issue-p1-26-attachments-report.md](issue-p1-26-attachments-report.md) | [#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26) | Реестр ожидаемых файлов и отчёт «чаты с вложенными файлами» (`attachments.jsonl`/`.md`) | `issue-p1-26a` … `issue-p1-26c` | 26.12.2026, `29328bd` |
 | 27 | [issue-p1-27-attach-local-files.md](issue-p1-27-attach-local-files.md) | [#27](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/27) | `attach --file/--files-dir`: локальные файлы по реестру + фикс `attachments_hash` | `issue-p1-27a` … `issue-p1-27d` | 26.12.2026, `29328bd` |
 | 28 | [issue-p1-28-legacy-cleanup.md](issue-p1-28-legacy-cleanup.md) | [#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/28) | Чистка легаси: мёртвый CSS/JS, `chat_id`, `localStorage`, `DirSource`, `<title>`, роль `assistant` | `issue-p1-28a` … `issue-p1-28g`, `guard-dirsource-unpacked` | 26.12.2026, `e7d9ae7` |
+| 29 | [issue-p1-29-message-rail.md](issue-p1-29-message-rail.md) | [#29](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/29) | Перемотка по сообщениям (rail как в веб-чате DeepSeek): тики, панель превью, клик-скролл | `issue-p1-29a` … `issue-p1-29e` | 26.12.2026, `HASH29` |
 
 ## Статус на 26.12.2026
 
-Открытых issue нет. Закрыто 28 issue (P0: 01–07, P1: 08–28).
-`node tests/run-tests.js` → **102 passed, 0 failed** (16 guard + 86 приёмочных).
+Открытых issue нет. Закрыто 29 issue (P0: 01–07, P1: 08–29).
+`node tests/run-tests.js` → **107 passed, 0 failed** (16 guard + 91 приёмочная).
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#28). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#29](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#29). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,

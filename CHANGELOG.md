@@ -49,6 +49,23 @@
   `attach --file '<локальная копия>' --name '#!binbash.txt' --title Nextcloud` → запись
   заменена без дублей (`скопировано: 0`), `export` — `без изменений: 290`.
 
+### Перемотка по сообщениям (P1-29)
+
+- `data.html`: вертикальная лента-«перемотка» справа от диалога (как в веб-чате DeepSeek):
+  `#message-rail` в `#main` (absolute, по центру), по тику `.rail-tick` на сообщение
+  (активный — синий и длиннее), панель `.rail-panel` с превью (показывается по CSS-наведению),
+  клик по тику/строке — плавный скролл к сообщению; активный тик обновляется при скролле
+  `#workspace` (порог 80px).
+- Якоря сообщений: `.timeline-item` получает `id = msg-<chat_id>-<N>`; новые функции
+  `messagePreviewText` (без кода/markdown, до 60 символов), `buildRailItems`,
+  `renderMessageRail`, `setRailActive`, `scrollToMessage`, `updateRailActive`,
+  `setupMessageRail` (вызовы из `renderChunk` и `init`); при пустом диалоге лента скрыта.
+- Тесты: `issue-p1-29a` … `issue-p1-29e` (`tests/ui.test.js`); `EXPORTS` в `tests/load-app.js`.
+  Проверено на реальном чате из 388 сообщений (`data_118.js`): 388 тиков и 388 превью,
+  якоря `msg-<uuid>-<N>` совпадают с тиками.
+- Документация: `README.md` (возможности), `docs.md` (интерфейс — «Перемотка по сообщениям»),
+  `docs/CONTRIBUTING.md` (функции вьюера).
+
 ### Чистка легаси (P1-28)
 
 - `data.html`: удалены 6 неиспользуемых CSS-классов (`.toolbar`, `.path-control`,
@@ -80,7 +97,7 @@
   `issue-p1-25f` (attach, ссылки в export, блок в вьюере).
 - `tests/archives.test.js` → `issue-p1-26a` … `issue-p1-26c` (реестр/отчёт),
   `issue-p1-27a` … `issue-p1-27d` (локальные файлы по реестру, ошибки, смешанные записи).
-- Итог: `node tests/run-tests.js` → **102 passed, 0 failed** (16 guard + 86 приёмочных).
+- Итог: `node tests/run-tests.js` → **107 passed, 0 failed** (16 guard + 91 приёмочная).
 
 ### Документация
 

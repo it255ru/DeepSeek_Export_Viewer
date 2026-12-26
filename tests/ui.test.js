@@ -319,8 +319,135 @@ module.exports = [
       const messages = api.getConversationMessages(conv);
       assert.deepStrictEqual(messages.map(m => m.author), ['user', 'assistant']);
     }
-  }
+  },
 
+  // ---- P1-29: перемотка по сообщениям (rail как в веб-чате DeepSeek) ----
+  {
+    id: 'issue-p1-29a',
+    name: 'messagePreviewText: схлопывает разметку, убирает код, обрезает до 60 символов',
+    run() {
+      const { api } = loadApp();
+      assert.strictEqual(api.messagePreviewText('  привет   мир  '), 'привет мир');
+      assert.strictEqual(api.messagePreviewText(''), '(пустое сообщение)');
+      assert.strictEqual(api.messagePreviewText(null), '(пустое сообщение)');
+      assert.strictEqual(api.messagePreviewText('```js\nconst a = 1;\n```\nпосле кода'), 'после кода');
+      const long = api.messagePreviewText('x'.repeat(100));
+      assert.strictEqual(long.length, 60);
+      assert.ok(/…$/.test(long), 'длинный текст должен обрезаться с «…»: ' + long);
+    }
+  },
+  {
+    id: 'issue-p1-29b',
+    name: 'buildRailItems: по элементу на сообщение всех диалогов чанка (id, index, author, preview)',
+    run() {
+      const { api } = loadApp();
+      const conv1 = makeConversation();          // id c1, одно сообщение «привет» (user)
+      const conv2 = {
+        id: 'c2',
+        mapping: {
+          root: { children: ['1'] },
+          '1': {
+            message: { inserted_at: '2026-12-25T10:00:00', fragments: [{ type: 'REQUEST', content: 'вопрос' }] },
+            children: ['2']
+          },
+          '2': {
+            message: { inserted_at: '2026-12-25T10:00:05', fragments: [{ type: 'RESPONSE', content: 'ответ' }] },
+            children: []
+          }
+        }
+      };
+      const items = api.buildRailItems([conv1, conv2]);
+      assert.deepStrictEqual(items.map(i => i.id), ['msg-c1-0', 'msg-c2-0', 'msg-c2-1']);
+      assert.deepStrictEqual(items.map(i => i.index), [0, 1, 2]);
+      assert.deepStrictEqual(items.map(i => i.author), ['user', 'user', 'assistant']);
+      assert.deepStrictEqual(items.map(i => i.preview), ['привет', 'вопрос', 'ответ']);
+    }
+  },
+  {
+    id: 'issue-p1-29c',
+    name: 'renderConversation ставит id-якоря, renderMessageRail строит тики и панель превью',
+    run() {
+      const { api, dom } = load();
+      const conv = {
+        id: 'c2',
+        mapping: {
+          root: { children: ['1'] },
+          '1': {
+            message: { inserted_at: '2026-12-25T10:00:00', fragments: [{ type: 'REQUEST', content: 'вопрос' }] },
+            children: ['2']
+          },
+          '2': {
+            message: { inserted_at: '2026-12-25T10:00:05', fragments: [{ type: 'RESPONSE', content: 'ответ' }] },
+            children: []
+          }
+        }
+      };
+      const root = dom.document.createElement('div');
+      api.renderConversation(conv, root, 0);
+      const convEl = root.children[0];
+      const timeline = convEl.children[0];
+      assert.strictEqual(timeline.children.length, 2);
+      assert.strictEqual(timeline.children[0].id, 'msg-c2-0');
+      assert.strictEqual(timeline.children[1].id, 'msg-c2-1');
+
+      const items = api.renderMessageRail([conv]);
+      assert.strictEqual(items.length, 2);
+      const rail = dom.byId('message-rail');
+      assert.ok(rail, 'нет элемента #message-rail');
+      assert.ok(rail.classList.contains('show'), 'лента должна быть показана');
+      assert.strictEqual(rail.querySelectorAll('.rail-tick').length, 2);
+      const rows = rail.querySelectorAll('.rail-panel-item');
+      assert.strictEqual(rows.length, 2);
+      const texts = rail.querySelectorAll('.rail-panel-text');
+      assert.deepStrictEqual(texts.map(t => t.textContent), ['вопрос', 'ответ']);
+    }
+  },
+  {
+    id: 'issue-p1-29d',
+    name: 'setRailActive и scrollToMessage переключают активный тик и строку панели',
+    run() {
+      const { api, dom } = load();
+      const conv = {
+        id: 'c3',
+        mapping: {
+          root: { children: ['1'] },
+          '1': {
+            message: { inserted_at: '2026-12-25T10:00:00', fragments: [{ type: 'REQUEST', content: 'раз' }] },
+            children: ['2']
+          },
+          '2': {
+            message: { inserted_at: '2026-12-25T10:00:05', fragments: [{ type: 'RESPONSE', content: 'два' }] },
+            children: []
+          }
+        }
+      };
+      api.renderMessageRail([conv]);
+      const rail = dom.byId('message-rail');
+      api.setRailActive(1);
+      let ticks = rail.querySelectorAll('.rail-tick');
+      let rows = rail.querySelectorAll('.rail-panel-item');
+      assert.ok(ticks[1].classList.contains('active'), 'второй тик должен быть активным');
+      assert.ok(!ticks[0].classList.contains('active'), 'первый тик должен быть неактивным');
+      assert.ok(rows[1].classList.contains('active'), 'вторая строка панели должна быть активной');
+
+      api.scrollToMessage(0);   // в мини-DOM нет геометрии — должен просто переключить активный
+      ticks = rail.querySelectorAll('.rail-tick');
+      assert.ok(ticks[0].classList.contains('active'), 'scrollToMessage(0) должен активировать первый тик');
+      assert.ok(!ticks[1].classList.contains('active'));
+    }
+  },
+  {
+    id: 'issue-p1-29e',
+    name: 'пустой чанк — лента скрыта и тиков нет',
+    run() {
+      const { api, dom } = load();
+      api.renderMessageRail([]);
+      const rail = dom.byId('message-rail');
+      assert.ok(rail, 'нет элемента #message-rail');
+      assert.ok(!rail.classList.contains('show'), 'лента не должна показываться без сообщений');
+      assert.strictEqual(rail.querySelectorAll('.rail-tick').length, 0);
+    }
+  }
 
 ];
 

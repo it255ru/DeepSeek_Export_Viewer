@@ -39,6 +39,7 @@
         display: flex;
         flex-direction: column;
         min-width: 0;
+        position: relative;
       }
       .sidebar-header {
         padding: 16px;
@@ -607,6 +608,77 @@
       }
       .scroll-top.show {
         display: flex;
+      }
+      /* Перемотка по сообщениям (rail, issue-p1-29) */
+      .message-rail {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        display: none;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        z-index: 900;
+      }
+      .message-rail.show {
+        display: flex;
+      }
+      .rail-tick {
+        width: 14px;
+        height: 3px;
+        padding: 0;
+        border: none;
+        border-radius: 2px;
+        background-color: #c7cdd6;
+        cursor: pointer;
+        transition: width 0.15s, background-color 0.15s;
+      }
+      .rail-tick:hover,
+      .rail-tick.active {
+        width: 22px;
+        background-color: #2563eb;
+      }
+      .rail-panel {
+        position: absolute;
+        right: 32px;
+        top: 50%;
+        transform: translateY(-50%);
+        display: none;
+        flex-direction: column;
+        max-width: 280px;
+        max-height: 60vh;
+        overflow-y: auto;
+        padding: 6px;
+        background-color: var(--surface-color);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+      }
+      .message-rail:hover .rail-panel {
+        display: flex;
+      }
+      .rail-panel-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .rail-panel-item:hover,
+      .rail-panel-item.active {
+        background-color: #eff6ff;
+        color: #2563eb;
+      }
+      .rail-panel-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
@@ -2239,12 +2311,166 @@
               '<ul>' + items + '</ul></div>';
       }
 
+      // ---- Перемотка по сообщениям (rail, issue-p1-29) ----
+      var railMessages = [];
+      var railActiveIndex = -1;
+
+      // Превью сообщения для панели ленты: без кода и markdown-символов, до 60 символов
+      function messagePreviewText(text) {
+          var s = (text || '').replace(/\r/g, '');
+          s = s.replace(/```[\s\S]*?```/g, ' ');
+          s = s.replace(/[#>*_`~\[\]()]/g, ' ');
+          s = s.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+          if (!s) return '(пустое сообщение)';
+          return s.length > 60 ? s.slice(0, 59) + '…' : s;
+      }
+
+      function railMessageId(convKey, index) {
+          return 'msg-' + convKey + '-' + index;
+      }
+
+      // Плоский список сообщений всех диалогов чанка: {id, index, author, preview}
+      function buildRailItems(conversations) {
+          var items = [];
+          var list = conversations || [];
+          for (var c = 0; c < list.length; c++) {
+              var conv = list[c] || {};
+              var convKey = conv.id ? conv.id : ('c' + c);
+              var messages = getConversationMessages(conv);
+              for (var j = 0; j < messages.length; j++) {
+                  var text = '';
+                  if (messages[j].parts && messages[j].parts.length) {
+                      text = messages[j].parts[0].text || '';
+                  }
+                  items.push({
+                      id: railMessageId(convKey, j),
+                      index: items.length,
+                      author: messages[j].author === 'user' ? 'user' : 'assistant',
+                      preview: messagePreviewText(text)
+                  });
+              }
+          }
+          return items;
+      }
+
+      function setRailActive(index) {
+          var rail = document.getElementById('message-rail');
+          if (!rail) return;
+          if (index < 0 || index >= railMessages.length) {
+              index = railMessages.length ? 0 : -1;
+          }
+          railActiveIndex = index;
+          var ticks = rail.querySelectorAll('.rail-tick');
+          var rows = rail.querySelectorAll('.rail-panel-item');
+          var i;
+          for (i = 0; i < ticks.length; i++) {
+              if (i === index) ticks[i].classList.add('active');
+              else ticks[i].classList.remove('active');
+          }
+          for (i = 0; i < rows.length; i++) {
+              if (i === index) rows[i].classList.add('active');
+              else rows[i].classList.remove('active');
+          }
+      }
+
+
+      // Строит тики и панель превью для отображаемого чанка
+      function renderMessageRail(conversations) {
+          var rail = document.getElementById('message-rail');
+          railMessages = buildRailItems(conversations);
+          railActiveIndex = -1;
+          if (!rail) return railMessages;
+          rail.innerHTML = '';
+          if (!railMessages.length) {
+              rail.classList.remove('show');
+              return railMessages;
+          }
+          var panel = document.createElement('div');
+          panel.className = 'rail-panel';
+          for (var i = 0; i < railMessages.length; i++) {
+              var tick = document.createElement('button');
+              tick.className = 'rail-tick';
+              tick.setAttribute('type', 'button');
+              tick.setAttribute('data-rail-index', String(i));
+              tick.setAttribute('title', railMessages[i].preview);
+              rail.appendChild(tick);
+
+              var row = document.createElement('div');
+              row.className = 'rail-panel-item';
+              row.setAttribute('data-rail-index', String(i));
+              var label = document.createElement('span');
+              label.className = 'rail-panel-text';
+              label.textContent = railMessages[i].preview;
+              row.appendChild(label);
+              panel.appendChild(row);
+          }
+          rail.appendChild(panel);
+          rail.classList.add('show');
+          setRailActive(0);
+          return railMessages;
+      }
+
+      function scrollToMessage(index) {
+          if (index < 0 || index >= railMessages.length) return;
+          var el = document.getElementById(railMessages[index].id);
+          var container = document.getElementById('workspace');
+          if (el && container && el.getBoundingClientRect && container.getBoundingClientRect) {
+              var cRect = container.getBoundingClientRect();
+              var top = container.scrollTop + (el.getBoundingClientRect().top - cRect.top) - 12;
+              if (top < 0) top = 0;
+              if (container.scrollTo) container.scrollTo({ top: top, behavior: 'smooth' });
+              else container.scrollTop = top;
+          }
+          setRailActive(index);
+      }
+
+      // Активный тик — последнее сообщение, чей верх не ниже 80px от верха области
+      function updateRailActive() {
+          var container = document.getElementById('workspace');
+          if (!container || !railMessages.length) return;
+          if (!container.getBoundingClientRect) return;
+          var cTop = container.getBoundingClientRect().top;
+          var current = 0;
+          for (var i = 0; i < railMessages.length; i++) {
+              var el = document.getElementById(railMessages[i].id);
+              if (!el || !el.getBoundingClientRect) continue;
+              if (el.getBoundingClientRect().top - cTop <= 80) current = i;
+              else break;
+          }
+          if (current !== railActiveIndex) setRailActive(current);
+      }
+
+      function setupMessageRail() {
+          var rail = document.getElementById('message-rail');
+          if (rail) {
+              rail.addEventListener('click', function(e) {
+                  var node = e && e.target ? e.target : null;
+                  while (node && node !== rail) {
+                      if (node.getAttribute) {
+                          var raw = node.getAttribute('data-rail-index');
+                          if (raw !== null && raw !== undefined && raw !== '') {
+                              scrollToMessage(parseInt(raw, 10));
+                              return;
+                          }
+                      }
+                      node = node.parentNode;
+                  }
+              });
+          }
+          var container = document.getElementById('workspace');
+          if (container) {
+              container.addEventListener('scroll', updateRailActive);
+          }
+      }
+
+
       function renderConversation(conversation, root, indexInChunk) {
           var messages = getConversationMessages(conversation);
           var div = document.createElement("div");
           div.className = "conversation" + (indexInChunk % 2 === 1 ? " alt" : "");
           var convTitle = conversation && conversation.title ? conversation.title : 'Без названия';
           div.innerHTML = "<h4>" + escapeHtml(convTitle) + "<\/h4>" + attachmentsHtml(conversation);
+          var railKey = (conversation && conversation.id) ? conversation.id : ("c" + indexInChunk);
           var timeline = document.createElement("div");
           timeline.className = "timeline";
 
@@ -2274,6 +2500,7 @@
               messageDiv.innerHTML = html;
               var item = document.createElement("div");
               item.className = "timeline-item " + authorClass;
+              item.id = railMessageId(railKey, j);
               item.appendChild(messageDiv);
               timeline.appendChild(item);
           }
@@ -2313,6 +2540,7 @@
               root.appendChild(container);
           }
           safeHighlight(container);
+          renderMessageRail(conversations);
       }
 
       function updateButtons() {
@@ -2634,6 +2862,7 @@
           setStatus('Нажмите "Открыть" и выберите папку с чанками');
           setEmptyStateVisible(true);
           setupScrollTop();
+          setupMessageRail();
       }
 
       function setupScrollTop() {
@@ -2701,6 +2930,7 @@
           </div>
           <div id="root"></div>
         </div>
+        <div id="message-rail" class="message-rail"></div>
         <input id="chunks-picker" type="file" webkitdirectory multiple accept=".js" style="display:none">
         <input id="chunks-picker-files" type="file" multiple accept=".js" style="display:none">
       </main>
