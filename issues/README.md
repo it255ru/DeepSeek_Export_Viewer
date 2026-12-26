@@ -13,8 +13,9 @@
 
 ## Открытые
 
-Открытых issue нет — все 24 закрыты (см. «Закрытые» ниже). Новые заводятся по правилам
-из раздела «Порядок работы»: файл `issue-<p0|p1>-<NN>-<slug>.md` + красный тест.
+| № | Файл | GitHub | Суть | Тесты | Заведён |
+|---|---|---|---|---|---|
+| 26 | [issue-p1-26-attachments-report.md](issue-p1-26-attachments-report.md) | [#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26) | Отчёт «чаты с вложенными файлами»: какие чаты расшарить для восстановления файлов | `issue-p1-26a` … `issue-p1-26c` | 26.12.2026 |
 
 ## Порядок работы
 
@@ -54,14 +55,16 @@
 | 22 | [issue-p1-22-sources-export.md](issue-p1-22-sources-export.md) | [#22](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/22) | Экспорт источников веб-поиска (`TOOL_SEARCH`/`TOOL_OPEN`/`READ_LINK`/`TOOL_IMAGE_SEARCH`) в чанки | `issue-p1-22a` … `issue-p1-22c` | 25.12.2026, `2ed0398` |
 | 23 | [issue-p1-23-attachments-meta.md](issue-p1-23-attachments-meta.md) | [#23](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/23) | Строка `_Вложения:_`: размер файла и пометка «файл не входит в выгрузку» | `issue-p1-23a` … `issue-p1-23d` | 25.12.2026, `48a7071` |
 | 24 | [issue-p1-24-share-download.md](issue-p1-24-share-download.md) | [#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/24) | `archives.py share`: скачивание публичной share-ссылки DeepSeek и её вложений (включая не-картинки) | `issue-p1-24a` … `issue-p1-24f` | 26.12.2026, `8cbe0c9` |
+| 25 | [issue-p1-25-attach-files.md](issue-p1-25-attach-files.md) | [#25](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/25) | `attach`: прикрепление скачанных файлов к чату (`attachments.json`), ссылки в `export`, блок в вьюере | `issue-p1-25a` … `issue-p1-25f` | 26.12.2026, `HASH25` |
 
 ## Статус на 26.12.2026
 
-Открытых issue нет. Закрыто 24 issue (P0: 01–07, P1: 08–24).
-`node tests/run-tests.js` → **81 passed, 0 failed**.
+Открыт 1 issue: **P1-26** (отчёт «чаты с вложенными файлами», тесты `issue-p1-26a…c` красные).
+Закрыто 25 issue (P0: 01–07, P1: 08–25).
+`node tests/run-tests.js` → **87 passed, 3 failed** (15 guard + 72 приёмочных; 3 красных — P1-26).
 
-Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
-(метки `P0` — #1–#7, `P1` — #8–#24). Локальные файлы в `issues/` — источник правды
+Зеркалированы в GitHub: [it255ru/DeepSeek_Export_Viewer issues #1–#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues?q=is%3Aissue)
+(метки `P0` — #1–#7, `P1` — #8–#26). Локальные файлы в `issues/` — источник правды
 для формулировок и критериев приёмки; при закрытии issue закрывается и GitHub-запись.
 
 После закрытия issue его файл остаётся в `issues/` со строкой `Статус` в шапке,

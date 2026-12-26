@@ -162,6 +162,7 @@ python3 archives.py export --rebuild   # полная пересборка ча�
 
 # публичная share-ссылка на чат: share.json + вложения + meta.json
 python3 archives.py share https://chat.deepseek.com/share/<share_id>
+python3 archives.py attach <share_id>   # прикрепить файлы к чату -> data/chanks/attachments.json
 
 # явные пути и размер чанка
 python3 archives.py scan --data-dir data --out data/meta
@@ -182,10 +183,14 @@ python3 archives.py export --chunk-size 1 --out data/chanks
   НЕ дубли), `unique`;
 - `data/chanks/data_###.js` — чанки для вьюера: `var jsonData = [...];`, один чат на чанк
   (по умолчанию), новые сначала; `data/chanks/index.json` — индекс выгруженных чатов
-  (`schema`, `export_version` — сейчас `4`, `chunk_size`, `chats`: `id` → `file`,
-  `content_hash`, `updated_at`, `message_count`);
+  (`schema`, `export_version` — сейчас `5`, `chunk_size`, `chats`: `id` → `file`,
+  `content_hash`, `attachments_hash`, `updated_at`, `message_count`);
 - `data/chanks/files/<chat_id>/<file_name>` — копии изображений-вложений чата (для показа
-  во вьюере; ссылки в чанках относительны каталогу проекта);
+  во вьюере; ссылки в чанках относительны каталогу проекта) и файлов, прикреплённых по
+  share-ссылке (`attach`);
+- `data/chanks/attachments.json` (команда `attach`) — прикреплённые файлы по чатам:
+  `chats`: `chat_id` → `[{file_name, path, file_id, file_size, sha256, share_id,
+  message_index}]`;
 - `data/share/<share_id>/` (команда `share`) — из публичной share-ссылки: `share.json`
   (ответ `GET /api/v0/share/content?share_id=…`), вложения чата (в том числе не-картинки:
   `.html`, `.pdf`, `.log`, `.json`…) и `meta.json` (`share_id`, `title`, `local_chat` —
@@ -215,6 +220,30 @@ python3 archives.py share https://chat.deepseek.com/share/n5miu2o9odigcqc9v6
   отладки/тестов (тесты используют локальную HTTP-заглушку `tests/share-stub.js`);
 - `local_chat` ищется по чанкам `data/chanks/data_*.js` (текст первого `REQUEST` шары,
   затем имена не-картинок); если чанков нет — `null`.
+
+### Прикрепление файлов к чату (`attach`) и показ во вьюере
+
+`share` только скачивает файлы; чтобы они стали вложениями чата, выполните `attach`:
+
+```bash
+python3 archives.py attach n5miu2o9odigcqc9v6
+# attach n5miu2o9odigcqc9v6 -> чат ca816af0-… 
+#   + #!binbash.txt (18,7 КБ) -> data/chanks/files/ca816af0-…/#!binbash.txt
+# Файлов прикреплено: 1 (скопировано: 1), чатов в индексе: 1 -> data/chanks/attachments.json
+python3 archives.py export     # при следующем запуске ссылки появятся в тексте чанков
+```
+
+- файлы копируются в `data/chanks/files/<chat_id>/` (рядом с картинками) и описываются в
+  `data/chanks/attachments.json`; `chat_id` берётся из `local_chat` шары, иначе `--chat <id>`;
+  повторный `attach` идемпотентен;
+- `attach` **не пересобирает чанки**: блок «Прикреплённые файлы:» в `data.html` появляется
+  сразу (вьюер читает `attachments.json` из выбранной папки), а ссылка в тексте сообщения —
+  при следующем `export` (он увидит изменившийся `attachments_hash` и обновит только этот чат):
+  ```markdown
+  _Вложения:_ [#!binbash.txt](data/chanks/files/ca816af0-…/#!binbash.txt) (18,7 КБ)
+  ```
+  (у неприкреплённых файлов остаётся пометка «файл не входит в выгрузку»);
+- `export --rebuild` сохраняет прикреплённые файлы в `data/chanks/files/`.
 
 Ключ идентичности чата — `id` (uuid); актуальная версия — max(`updated_at`), затем
 max(`message_count`). `content_hash` считается по нормализованным `messages` (без эфемерных
@@ -262,8 +291,8 @@ node tests/run-tests.js issue-p1-  # фильтр по id
 
 Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
 фикстуры-архивы собираются во временных каталогах, `archives.py share` проверяется на локальной
-HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **81 passed, 0 failed**
-(15 guard-тестов + 66 приёмочных по issue); все 24 issue закрыты — см. `issues/README.md`.
+HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **87 passed, 3 failed**
+(15 guard-тестов + 72 приёмочных; 3 красных — открытый issue P1-26) — см. `issues/README.md`.
 
 ## Ограничения
 

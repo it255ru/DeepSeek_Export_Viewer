@@ -42,6 +42,7 @@ python3 archives.py export      # -> data/chanks/data_###.js + index.json (+ fil
 python3 archives.py export --rebuild   # полная пересборка чанков, индекса и files/
 python3 archives.py export --chunk-size 1 --out data/chanks   # явные параметры
 python3 archives.py share https://chat.deepseek.com/share/<id>  # -> data/share/<id>/
+python3 archives.py attach <share_id>   # файлы к чату -> data/chanks/attachments.json
 ```
 
 Что пишется:
@@ -57,10 +58,12 @@ python3 archives.py share https://chat.deepseek.com/share/<id>  # -> data/share/
   содержимое под разными `id` — ручной разбор), `title-collision` (одинаковые заголовки —
   НЕ дубли), `unique`; правила — `docs/adr/0001-data-archives-metadata-and-duplicates.md`;
 - `data/chanks/data_###.js` — чанки для вьюера: один чат на чанк (по умолчанию), новые сначала;
-- `data/chanks/index.json` — индекс: `schema`, `export_version` (сейчас `4`), `chunk_size`,
-  `chats` (`id` → `file`, `content_hash`, `updated_at`, `message_count`);
+- `data/chanks/index.json` — индекс: `schema`, `export_version` (сейчас `5`), `chunk_size`,
+  `chats` (`id` → `file`, `content_hash`, `attachments_hash`, `updated_at`, `message_count`);
 - `data/chanks/files/<chat_id>/<file_name>` — копии изображений-вложений чата;
-- `data/share/<share_id>/` (`share`) — `share.json`, вложения из шары, `meta.json`.
+- `data/share/<share_id>/` (`share`) — `share.json`, вложения из шары, `meta.json`;
+- `data/chanks/attachments.json` (`attach`) — прикреплённые файлы: `chats` (`chat_id` →
+  `file_name`, `path`, `file_size`, `sha256`, `share_id`, `message_index`).
 
 Правила экспорта:
 
@@ -120,6 +123,39 @@ python3 archives.py share <id|url> --out data/share --timeout 90   # явные 
 `data/share/` покрыт `.gitignore` (`data/*`) — в git ничего не попадает.
 
 
+## Прикрепление файлов к чату (`archives.py attach`)
+
+`share` только скачивает файлы в `data/share/<share_id>/`; чтобы они стали вложениями чата:
+
+```shell
+python3 archives.py attach <share_id|путь-к-шаре> [--chat <chat_id>] [--out data/chanks]
+```
+
+1. `chat_id` — из `meta.json` шары (`local_chat.id`) или `--chat`; если ни того, ни другого нет —
+   ошибка и код 1.
+2. Файлы копируются в `data/chanks/files/<chat_id>/` (рядом с картинками из архивов;
+   одинаковые по размеру не перекачиваются).
+3. Пишется/обновляется `data/chanks/attachments.json`:
+   ```json
+   {"schema": 1, "generated_at": "…",
+    "chats": {"<chat_id>": [{"file_name": "#!binbash.txt",
+      "path": "data/chanks/files/<chat_id>/#!binbash.txt", "file_id": "…",
+      "file_size": 19169, "sha256": "…", "share_id": "n5miu2o9odigcqc9v6",
+      "message_index": 0}]}}
+   ```
+   Слияние идемпотентно (ключ `file_name` + `message_index`).
+4. `attach` **не пересобирает чанки**. Дальше:
+   - вьюер (`data.html`) читает `attachments.json` из выбранной папки (рядом с `data_###.js`)
+     и показывает в диалоге блок «Прикреплённые файлы:» со ссылками, размером и номером
+     сообщения — сразу, без `export`;
+   - `export` (обычный, инкрементальный) видит изменившийся `attachments_hash` в `index.json`
+     и обновляет только затронутые чаты: в тексте сообщения появляется ссылка
+     `_Вложения:_ [имя](data/chanks/files/<chat_id>/имя) (размер)` вместо пометки «файл не
+     входит в выгрузку» (неприкреплённые файлы сохраняют пометку);
+   - `export --rebuild` сохраняет прикреплённые файлы в `data/chanks/files/` (удаляются
+     только посторонние файлы).
+
+
 ## `convert.py` (старый формат `conversations.json`)
 
 ```shell
@@ -148,6 +184,9 @@ python3 convert.py --chunk-size 1     # data/conversations.json -> data/data.js 
   статус (`Диалогов: N`), кнопки «📂 Открыть», «🧩 Файлы», меню «⬇ Экспорт».
 - **Контент**: лента сообщений `User`/`Assistant` с временем, плашка «Конец диалога»,
   таймлайн, кнопка «↑» (возврат к началу области контента).
+- **Прикреплённые файлы** (если рядом с чанками есть `attachments.json`): блок
+  «Прикреплённые файлы:» в начале диалога — ссылки на `data/chanks/files/<chat_id>/…` с
+  размером и номером сообщения (`<a target="_blank">`).
 - **Экспорт** (меню «⬇ Экспорт»):
   - «В Obsidian» — текущий чанк в Markdown (`chunk_<N>.md`);
   - «Все чанки в zip» — все диалоги отдельными `.md`-файлами в `all_chunks.zip` (с прогрессом).

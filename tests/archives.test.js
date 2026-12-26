@@ -307,6 +307,22 @@ function withPlainWorkdir(fn) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+// ---- фикстуры для P1-26 (отчёт archives.py attachments) ----
+
+function withReportWorkdir(fn) {
+  assert.ok(fs.existsSync(ARCHIVES_PY), 'нет archives.py — issue P1-26 ещё не реализован');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-report-'));
+  try {
+    fs.copyFileSync(ARCHIVES_PY, path.join(dir, 'archives.py'));
+    buildArchive(path.join(dir, 'data'), 'deepseek_data-2026-12-25.zip',
+      [chatG(), chatPlain()], [G_IMG_PATH]);
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+
 
 // ---- фикстуры для P1-24 (archives.py share: публичная share-ссылка DeepSeek) ----
 
@@ -1278,7 +1294,7 @@ module.exports = [
           'см. файлы\n\n![image.png](data/chanks/files/' + ID_G + '/image.png)\n\n' +
           '_Вложения:_ doc.pdf (2,0 КБ) — файл не входит в выгрузку'
         );
-        assert.strictEqual(readIndex(dir).export_version, 4);
+        assert.strictEqual(readIndex(dir).export_version, 5);
       });
     }
   },
@@ -1553,6 +1569,278 @@ module.exports = [
           assert.strictEqual(fs.readFileSync(path.join(shareDir, '#!binbash.txt'), 'utf8'), SHARE_TXT_BODY);
           assert.ok(!fs.existsSync(path.join(dir, 'data', 'share')), 'data/share не должен создаваться');
         });
+      });
+    }
+  },
+
+  // ---- P1-25: attach — прикрепление скачанных файлов к чату ----
+  {
+    id: 'issue-p1-25a',
+    name: 'attach: копирует файл в files/<chat_id>/ и пишет attachments.json (идемпотентно)',
+    run() {
+      const body = 'PDFDATA\n';
+      const routes = shareRoutes({
+        requestText: 'см. файлы',
+        files: [shareFileRef(SHARE_TXT_ID, 'doc.pdf', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        const dir = makeWorkdir();
+        try {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          const out = runArchives(dir, ['attach', SHARE_ID]);
+
+          const target = path.join(dir, 'data', 'chanks', 'files', ID_G, 'doc.pdf');
+          assert.ok(fs.existsSync(target), 'файл не скопирован: ' + target);
+          assert.strictEqual(fs.readFileSync(target, 'utf8'), body);
+
+          const attPath = path.join(dir, 'data', 'chanks', 'attachments.json');
+          const att = JSON.parse(fs.readFileSync(attPath, 'utf8'));
+          assert.strictEqual(att.schema, 1);
+          assert.strictEqual(att.chats[ID_G].length, 1);
+          const e = att.chats[ID_G][0];
+          assert.strictEqual(e.file_name, 'doc.pdf');
+          assert.strictEqual(e.path, 'data/chanks/files/' + ID_G + '/doc.pdf');
+          assert.strictEqual(e.file_size, Buffer.byteLength(body));
+          assert.strictEqual(e.sha256, crypto.createHash('sha256').update(body).digest('hex'));
+          assert.strictEqual(e.share_id, SHARE_ID);
+          assert.strictEqual(e.message_index, 0);
+          assert.ok(/Файлов прикреплено: 1/.test(out), 'нет итоговой строки:\n' + out);
+
+          runArchives(dir, ['attach', SHARE_ID]);
+          const att2 = JSON.parse(fs.readFileSync(attPath, 'utf8'));
+          assert.strictEqual(att2.chats[ID_G].length, 1, 'повторный attach наплодил дубли');
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  },
+  {
+    id: 'issue-p1-25b',
+    name: 'attach: без local_chat и без --chat — ошибка; с --chat — привязка к указанному чату',
+    run() {
+      const body = 'log\n';
+      const routes = shareRoutes({
+        requestText: 'такого текста нет ни в одном чате',
+        files: [shareFileRef(SHARE_TXT_ID, 'a.log', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        const dir = makeWorkdir();
+        try {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          const bad = runArchivesRaw(dir, ['attach', SHARE_ID]);
+          assert.notStrictEqual(bad.status, 0, 'без чата должен быть код возврата != 0');
+          assert.ok(/--chat/.test(bad.stderr), 'нет сообщения про --chat:\n' + bad.stderr);
+
+          const ok = runArchivesRaw(dir, ['attach', SHARE_ID, '--chat', 'custom-chat-id']);
+          assert.strictEqual(ok.status, 0, 'с --chat должно работать:\n' + ok.stderr);
+          const att = JSON.parse(fs.readFileSync(
+            path.join(dir, 'data', 'chanks', 'attachments.json'), 'utf8'));
+          assert.strictEqual(att.chats['custom-chat-id'].length, 1);
+          assert.ok(fs.existsSync(
+            path.join(dir, 'data', 'chanks', 'files', 'custom-chat-id', 'a.log')));
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  },
+  {
+    id: 'issue-p1-25c',
+    name: 'export после attach: ссылка на файл, export_version 5, attachments_hash, инкрементальное обновление',
+    run() {
+      const body = 'x'.repeat(2048);
+      const routes = shareRoutes({
+        requestText: 'см. файлы',
+        files: [shareFileRef(SHARE_TXT_ID, 'doc.pdf', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        const dir = makeWorkdir();
+        try {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          runArchives(dir, ['attach', SHARE_ID]);
+          const out = runArchives(dir, ['export']);
+
+          const conv = findChunkByChatId(readChunks(dir), ID_G).data[0];
+          assert.strictEqual(
+            conv.mapping['1'].message.fragments[0].content,
+            'см. файлы\n\n![image.png](data/chanks/files/' + ID_G + '/image.png)\n\n' +
+            '_Вложения:_ [doc.pdf](data/chanks/files/' + ID_G + '/doc.pdf) (2,0 КБ)'
+          );
+          const index = readIndex(dir);
+          assert.strictEqual(index.export_version, 5);
+          assert.ok(index.chats[ID_G].attachments_hash, 'в index.json нет attachments_hash');
+          assert.ok(/обновлено: 1/.test(out), 'чат должен обновиться инкрементально:\n' + out);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  },
+
+  {
+    id: 'issue-p1-25d',
+    name: 'export: прикреплённый файл — ссылкой, остальные — с прежней пометкой',
+    run() {
+      const body = 'a'.repeat(31118);
+      const routes = shareRoutes({
+        requestText: 'посмотри файлы',
+        files: [shareFileRef(SHARE_TXT_ID, 'a.log', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        withPlainWorkdir(function(dir) {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          runArchives(dir, ['attach', SHARE_ID]);
+          runArchives(dir, ['export']);
+
+          const conv = findChunkByChatId(readChunks(dir), ID_P).data[0];
+          assert.strictEqual(
+            conv.mapping['1'].message.fragments[0].content,
+            'посмотри файлы\n\n_Вложения:_ [a.log](data/chanks/files/' + ID_P +
+            '/a.log) (30,4 КБ), b.json (11,5 КБ) — файл не входит в выгрузку'
+          );
+          assert.strictEqual(
+            conv.mapping['3'].message.fragments[0].content,
+            '_Вложения:_ no_size.txt — файл не входит в выгрузку'
+          );
+        });
+      });
+    }
+  },
+  {
+    id: 'issue-p1-25e',
+    name: 'export --rebuild сохраняет прикреплённые файлы и ссылку в тексте',
+    run() {
+      const body = 'PDFDATA\n';
+      const routes = shareRoutes({
+        requestText: 'см. файлы',
+        files: [shareFileRef(SHARE_TXT_ID, 'doc.pdf', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        const dir = makeWorkdir();
+        try {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          runArchives(dir, ['attach', SHARE_ID]);
+          runArchives(dir, ['export', '--rebuild']);
+
+          const filesDir = path.join(dir, 'data', 'chanks', 'files', ID_G);
+          assert.ok(fs.existsSync(path.join(filesDir, 'doc.pdf')),
+            'прикреплённый файл удалён при --rebuild');
+          assert.ok(fs.existsSync(path.join(filesDir, 'image.png')),
+            'картинка не скопирована заново при --rebuild');
+
+          const conv = findChunkByChatId(readChunks(dir), ID_G).data[0];
+          const content = conv.mapping['1'].message.fragments[0].content;
+          assert.ok(content.indexOf('_Вложения:_ [doc.pdf](data/chanks/files/' + ID_G +
+            '/doc.pdf) (2,0 КБ)') !== -1, 'нет ссылки после --rebuild:\n' + content);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  },
+
+  // ---- P1-26: отчёт «чаты с вложенными файлами» (archives.py attachments) ----
+  {
+    id: 'issue-p1-26a',
+    name: 'attachments: jsonl/md — только чаты с не-картинками, сортировка по размеру',
+    run() {
+      withReportWorkdir(function(dir) {
+        runArchives(dir, ['attachments']);
+        const metaDir = path.join(dir, 'data', 'meta');
+        const lines = fs.readFileSync(path.join(metaDir, 'attachments.jsonl'), 'utf8')
+          .trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+        assert.strictEqual(lines.length, 2, 'ожидались 2 чата с файлами:\n' + JSON.stringify(lines));
+        assert.strictEqual(lines[0].id, ID_P, 'первым должен идти чат с большим объёмом');
+        assert.strictEqual(lines[1].id, ID_G);
+        assert.strictEqual(lines[0].files_count, 3);
+        assert.strictEqual(lines[0].total_size, 31118 + 11747);
+        assert.strictEqual(lines[0].restored_count, 0);
+        assert.strictEqual(lines[0].files[0].file_name, 'a.log');
+        assert.strictEqual(lines[0].files[0].file_size, 31118);
+        assert.strictEqual(lines[0].files[0].message_index, 0);
+        assert.strictEqual(lines[0].files[0].restored, false);
+        assert.ok(JSON.stringify(lines).indexOf('image.png') === -1, 'картинки не учитываются');
+        assert.strictEqual(lines[1].files_count, 1);
+        assert.strictEqual(lines[1].total_size, 2048);
+        assert.strictEqual(lines[1].files[0].file_name, 'doc.pdf');
+        assert.ok(fs.existsSync(path.join(metaDir, 'attachments.md')), 'нет attachments.md');
+      });
+    }
+  },
+  {
+    id: 'issue-p1-26b',
+    name: 'attachments: после share + attach файл помечается восстановленным',
+    run() {
+      const body = 'a'.repeat(31118);
+      const routes = shareRoutes({
+        requestText: 'посмотри файлы',
+        files: [shareFileRef(SHARE_TXT_ID, 'a.log', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        withReportWorkdir(function(dir) {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          runArchives(dir, ['attach', SHARE_ID]);
+          runArchives(dir, ['attachments']);
+
+          const metaDir = path.join(dir, 'data', 'meta');
+          const lines = fs.readFileSync(path.join(metaDir, 'attachments.jsonl'), 'utf8')
+            .trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+          const chat = lines.find(c => c.id === ID_P);
+          assert.ok(chat, 'чат ID_P не найден в отчёте');
+          assert.strictEqual(chat.restored_count, 1);
+          const aLog = chat.files.find(f => f.file_name === 'a.log');
+          assert.strictEqual(aLog.restored, true);
+          const bJson = chat.files.find(f => f.file_name === 'b.json');
+          assert.strictEqual(bJson.restored, false);
+
+          const md = fs.readFileSync(path.join(metaDir, 'attachments.md'), 'utf8');
+          assert.ok(/1\/3/.test(md), 'в отчёте нет «1/3»:\n' + md);
+        });
+      });
+    }
+  },
+  {
+    id: 'issue-p1-26c',
+    name: 'attachments.md: сводка, таблица с чатом и файлами, раздел «Как восстановить»',
+    run() {
+      withReportWorkdir(function(dir) {
+        runArchives(dir, ['attachments']);
+        const md = fs.readFileSync(path.join(dir, 'data', 'meta', 'attachments.md'), 'utf8');
+        assert.ok(/## Сводка/.test(md), 'нет раздела «Сводка»:\n' + md);
+        assert.ok(md.indexOf(ID_P) !== -1, 'в отчёте нет id чата:\n' + md);
+        assert.ok(md.indexOf('Чат с файлами') !== -1, 'в отчёте нет заголовка чата:\n' + md);
+        assert.ok(md.indexOf('a.log') !== -1 && md.indexOf('b.json') !== -1,
+          'в отчёте нет имён файлов:\n' + md);
+        assert.ok(md.indexOf('30,4 КБ') !== -1, 'в отчёте нет размера файла:\n' + md);
+        assert.ok(/## Как восстановить/.test(md), 'нет раздела «Как восстановить»:\n' + md);
+        assert.ok(md.indexOf('archives.py share') !== -1, 'нет команды share:\n' + md);
+        assert.ok(md.indexOf('archives.py attach') !== -1, 'нет команды attach:\n' + md);
+        assert.ok(md.indexOf('archives.py export') !== -1, 'нет команды export:\n' + md);
       });
     }
   }

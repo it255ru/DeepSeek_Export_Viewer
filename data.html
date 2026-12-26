@@ -307,6 +307,28 @@
         margin: 0 0 15px 0;
         color: #333;
       }
+      /* Прикреплённые файлы (attachments.json, issue-p1-25) */
+      .attachments-block {
+        font-family: sans-serif;
+        margin: 0 0 12px 0;
+        padding: 8px 12px;
+        background-color: #f5f5f5;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        font-size: 0.9em;
+      }
+      .attachments-title {
+        font-weight: 600;
+        color: #555;
+        margin-bottom: 4px;
+      }
+      .attachments-block ul {
+        margin: 0;
+        padding-left: 20px;
+      }
+      .attachments-block a {
+        color: #0b5cad;
+      }
       #root {
         display: flex;
         flex-direction: column;
@@ -1943,6 +1965,8 @@
       var modalEl = null;
       var modalTitleEl = null;
       var modalTextEl = null;
+      // Прикреплённые файлы чатов из attachments.json (issue-p1-25): chat_id -> [записи]
+      var attachmentsIndex = {};
 
       function setStatus(text) {
           if (statusLabel) statusLabel.textContent = text;
@@ -2188,12 +2212,71 @@
           return loadChunkFromFile(fileChunks[index - 1]);
       }
 
+      function readTextFile(file) {
+          return new Promise(function(resolve, reject) {
+              var reader = new FileReader();
+              reader.onload = function() { resolve(reader.result || ''); };
+              reader.onerror = function() { reject(new Error('Failed to read file')); };
+              reader.readAsText(file, 'utf-8');
+          });
+      }
+
+      // Размер файла для человека: «N Б» / «X,X КБ» / «X,X МБ» (как в archives.py)
+      function formatFileSize(bytes) {
+          var n = Number(bytes);
+          if (!isFinite(n) || n < 0) return '';
+          if (n < 1024) return n + ' Б';
+          var kb = n / 1024;
+          if (kb < 1024) return kb.toFixed(1).replace('.', ',') + ' КБ';
+          return (kb / 1024).toFixed(1).replace('.', ',') + ' МБ';
+      }
+
+      // data/chanks/attachments.json -> attachmentsIndex (issue-p1-25)
+      function parseAttachmentsIndex(text) {
+          attachmentsIndex = {};
+          if (!text) return attachmentsIndex;
+          var data = null;
+          try {
+              data = JSON.parse(text);
+          } catch (e) {
+              return attachmentsIndex;
+          }
+          var chats = data && data.chats ? data.chats : {};
+          for (var id in chats) {
+              if (!Object.prototype.hasOwnProperty.call(chats, id)) continue;
+              if (chats[id] && chats[id].length) attachmentsIndex[id] = chats[id];
+          }
+          return attachmentsIndex;
+      }
+
+      // HTML блока «Прикреплённые файлы:» для диалога ('' — если вложений нет)
+      function attachmentsHtml(conversation) {
+          var id = conversation && conversation.id;
+          var list = id ? attachmentsIndex[id] : null;
+          if (!list || !list.length) return '';
+          var items = '';
+          for (var i = 0; i < list.length; i++) {
+              var a = list[i] || {};
+              var href = a.path || ('data/chanks/files/' + id + '/' + (a.file_name || ''));
+              var name = escapeHtml(a.file_name || '');
+              var size = formatFileSize(a.file_size);
+              var label = '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' +
+                  name + '</a>' + (size ? ' (' + size + ')' : '');
+              if (typeof a.message_index === 'number') {
+                  label += ' — сообщение ' + (a.message_index + 1);
+              }
+              items += '<li>' + label + '</li>';
+          }
+          return '<div class="attachments-block"><div class="attachments-title">Прикреплённые файлы:</div>' +
+              '<ul>' + items + '</ul></div>';
+      }
+
       function renderConversation(conversation, root, indexInChunk) {
           var messages = getConversationMessages(conversation);
           var div = document.createElement("div");
           div.className = "conversation" + (indexInChunk % 2 === 1 ? " alt" : "");
           var convTitle = conversation && conversation.title ? conversation.title : 'Без названия';
-          div.innerHTML = "<h4>" + escapeHtml(convTitle) + "<\/h4>";
+          div.innerHTML = "<h4>" + escapeHtml(convTitle) + "<\/h4>" + attachmentsHtml(conversation);
           var timeline = document.createElement("div");
           timeline.className = "timeline";
 
@@ -2327,8 +2410,20 @@
           setEmptyStateVisible(true);
           updateButtons();
 
+          // Прикреплённые файлы: attachments.json рядом с чанками (issue-p1-25)
+          var attachFile = null;
+          for (var ai = 0; ai < files.length; ai++) {
+              if (/^attachments\.json$/i.test(files[ai].name)) { attachFile = files[ai]; break; }
+          }
+          var attachmentsReady = attachFile
+              ? readTextFile(attachFile).then(function(text) { parseAttachmentsIndex(text); })
+                  .catch(function() { attachmentsIndex = {}; })
+              : Promise.resolve((attachmentsIndex = {}));
+
           isLoading = true;
-          loadChunkFile(1).then(function(chunk) {
+          attachmentsReady.then(function() {
+              return loadChunkFile(1);
+          }).then(function(chunk) {
               currentChunkIndex = 1;
               allConversations = chunk.slice();
               renderChunk(chunk, 1, 'append');

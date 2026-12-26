@@ -193,6 +193,45 @@ module.exports = [
       assert.strictEqual(api.shortenTitle('abc', 10), 'abc');
       assert.strictEqual(api.shortenTitle('x'.repeat(100), 10).length, 10);
     }
+  },
+  {
+    id: 'issue-p1-25f',
+    name: 'вьюер показывает блок «Прикреплённые файлы:» из attachments.json',
+    run() {
+      const { api, dom } = load();
+      api.parseAttachmentsIndex(JSON.stringify({
+        schema: 1,
+        chats: {
+          c1: [{
+            file_name: 'CIS Downloads.html',
+            path: 'data/chanks/files/c1/CIS Downloads.html',
+            file_size: 3433,
+            message_index: 0
+          }]
+        }
+      }));
+
+      const root = dom.document.createElement('div');
+      api.renderConversation(makeConversation(), root, 0);
+      const html = root.children[0].innerHTML;
+      assert.ok(/attachments-block/.test(html), 'нет блока вложений:\n' + html);
+      assert.ok(html.indexOf('Прикреплённые файлы:') !== -1, 'нет заголовка блока:\n' + html);
+      assert.ok(
+        html.indexOf('<a href="data/chanks/files/c1/CIS Downloads.html" target="_blank"') !== -1,
+        'нет ссылки на прикреплённый файл:\n' + html
+      );
+      assert.ok(html.indexOf('CIS Downloads.html</a> (3,4 КБ)') !== -1,
+        'нет размера файла:\n' + html);
+      assert.ok(/сообщение 1/.test(html), 'нет номера сообщения:\n' + html);
+
+      const other = makeConversation();
+      other.id = 'c2';
+      const root2 = dom.document.createElement('div');
+      api.renderConversation(other, root2, 0);
+      assert.ok(!/attachments-block/.test(root2.children[0].innerHTML),
+        'без вложений блок выводиться не должен:\n' + root2.children[0].innerHTML);
+    }
   }
+
 ];
 

@@ -37,6 +37,9 @@ const EXPORTS = [
   'parseChunkContent',
   'formatDate',
   'formatDateParts',
+  'formatFileSize',
+  'parseAttachmentsIndex',
+  'attachmentsHtml',
   'shortenTitle'
 ];
 

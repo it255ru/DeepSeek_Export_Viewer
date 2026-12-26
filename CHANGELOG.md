@@ -18,20 +18,44 @@
 - Проверено на реальной ссылке `https://chat.deepseek.com/share/n5miu2o9odigcqc9v6`:
   `#!binbash.txt` 19 169 Б, sha256 `eae5dd7f15eba6899fdfb8c60cd59e81fe05df3e4767c5af2115cee7aa32445b`,
   `local_chat` → «Скрипт установки Nextcloud» (`ca816af0-…`, `data/chanks/data_089.js`).
+- **P1-25** ([#25](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/25)):
+  `archives.py attach <share_id|путь> [--chat <chat_id>]` — файлы из шары копируются в
+  `data/chanks/files/<chat_id>/` и описываются в `data/chanks/attachments.json` (`schema`,
+  `chats`: `file_name`, `path`, `file_id`, `file_size`, `sha256`, `share_id`,
+  `message_index`); `chat_id` — из `local_chat` или `--chat`; слияние идемпотентно.
+  `export` (`export_version` → 5) читает `attachments.json`: в тексте сообщения
+  `_Вложения:_ [имя](data/chanks/files/<chat_id>/имя) (размер)` вместо пометки «файл не
+  входит в выгрузку» (неприкреплённые файлы — с пометкой, как раньше); в `index.json` —
+  `attachments_hash`, изменившиеся чаты обновляются инкрементально при следующем `export`;
+  `export --rebuild` сохраняет прикреплённые файлы. `data.html` читает `attachments.json`
+  из выбранной папки и показывает блок «Прикреплённые файлы:» (ссылка, размер, номер
+  сообщения). Проверено на реальной ссылке: `attach n5miu2o9odigcqc9v6` →
+  `data/chanks/files/ca816af0-…/#!binbash.txt`, `export` → в `data_089.js`
+  `_Вложения:_ [#!binbash.txt](data/chanks/files/ca816af0-…/#!binbash.txt) (18,7 КБ)`.
+- **P1-26** ([#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26)) — заведён
+  (открыт): отчёт «чаты с вложенными файлами» (`archives.py attachments`:
+  `data/meta/attachments.jsonl` + `attachments.md` со списком чатов, файлов, размеров,
+  отметкой восстановленных и разделом «Как восстановить»); тесты `issue-p1-26a…c` красные.
 
 ### Тесты
 
 - `tests/archives.test.js` → `issue-p1-24a` … `issue-p1-24f` (6 тестов) на локальной
   HTTP-заглушке `tests/share-stub.js` (127.0.0.1, эфемерный порт) — **без выхода в сеть**.
-- Итог: `node tests/run-tests.js` → **81 passed, 0 failed** (15 guard + 66 приёмочных);
-  все 24 issue закрыты.
+- `tests/archives.test.js` → `issue-p1-25a` … `issue-p1-25e`, `tests/ui.test.js` →
+  `issue-p1-25f` (attach, ссылки в export, блок в вьюере); `issue-p1-26a…c` (отчёт) — красные,
+  issue P1-26 открыт.
+- Итог: `node tests/run-tests.js` → **87 passed, 3 failed** (15 guard + 72 приёмочных;
+  3 красных — P1-26).
 
 ### Документация
 
 - `README.md`: команда `share`, формат `data/share/<share_id>/`, раздел «Публичная
-  share-ссылка: восстановление файлов», ограничения (не-картинки восстанавливаются по шаре).
-- `docs.md`: раздел «Публичные share-ссылки (`archives.py share`)».
-- `AGENTS.md`: команда `share`, назначение `archives.py`; `CHANGELOG.md`, `issues/README.md`.
+  share-ссылка: восстановление файлов», ограничения (не-картинки восстанавливаются по шаре);
+  команда `attach`, `data/chanks/attachments.json`, раздел «Прикрепление файлов к чату».
+- `docs.md`: разделы «Публичные share-ссылки (`archives.py share`)», «Прикрепление файлов к
+  чату (`archives.py attach`)», блок «Прикреплённые файлы» в интерфейсе.
+- `AGENTS.md`: команды `share`/`attach`, назначение `archives.py`; `CHANGELOG.md`,
+  `issues/README.md`.
 
 
 

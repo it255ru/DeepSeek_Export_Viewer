@@ -49,6 +49,7 @@ python3 archives.py duplicates  # -> data/meta/duplicates.md
 python3 archives.py export      # -> data/chanks/data_###.js + index.json (инкрементально)
 python3 archives.py export --rebuild   # полная пересборка
 python3 archives.py share <url>        # публичная share-ссылка -> data/share/<id>/ (файлы + meta.json)
+python3 archives.py attach <share_id>  # прикрепить файлы к чату -> data/chanks/attachments.json
 ```
 
 Красные тесты — это открытые issue (см. `issues/README.md`). Зелёные `guard-*` — уже
