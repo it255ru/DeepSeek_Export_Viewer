@@ -59,6 +59,11 @@ INDEX_SCHEMA = 1
 ATTACHMENTS_FILE = 'attachments.json'
 ATTACHMENTS_SCHEMA = 1
 
+# Реестр ожидаемых файлов и отчёт «чаты с вложенными файлами» (issue-p1-26):
+# data/meta/attachments.jsonl, data/meta/attachments.md
+ATTACHMENTS_REPORT_FILE = 'attachments.jsonl'
+ATTACHMENTS_REPORT_MD = 'attachments.md'
+
 # Версия формата экспорта: при изменении формата старые чанки пересобираются (p1-21…p1-25)
 EXPORT_VERSION = 5
 
@@ -549,12 +554,19 @@ def attachments_hash(attached):
     """Короткий хеш прикреплённых файлов чата — для инкрементального export (issue-p1-25)."""
     if not attached:
         return ''
-    items = sorted(
-        (str(a.get('file_name') or ''), a.get('message_index'), str(a.get('sha256') or ''))
-        for a in attached if isinstance(a, dict)
-    )
+    items = []
+    for a in attached:
+        if not isinstance(a, dict):
+            continue
+        mi = a.get('message_index')
+        items.append((
+            str(a.get('file_name') or ''),
+            mi if isinstance(mi, int) else -1,
+            str(a.get('sha256') or ''),
+        ))
     if not items:
         return ''
+    items.sort()
     payload = json.dumps(items, ensure_ascii=False).encode('utf-8')
     return hashlib.sha256(payload).hexdigest()[:16]
 
@@ -570,6 +582,166 @@ def find_attached(attached, file_name, message_index=None):
         if mi is None or message_index is None or mi == message_index:
             return a.get('path') or ''
     return ''
+
+
+
+def collect_file_refs(session):
+    """FILE-ссылки сообщений: [{'file_name', 'file_size', 'message_index', 'is_image', 'export_path'}]."""
+    out = []
+    for mi, msg in enumerate(session.get('messages') or []):
+        if not isinstance(msg, dict):
+            continue
+        for fr in msg.get('fragments') or []:
+            if not isinstance(fr, dict) or fr.get('type') != 'FILE':
+                continue
+            for fi in fr.get('files') or []:
+                if not isinstance(fi, dict) or not fi.get('file_name'):
+                    continue
+                out.append({
+                    'file_name': fi['file_name'],
+                    'file_size': fi.get('file_size'),
+                    'message_index': mi,
+                    'is_image': bool(fi.get('is_image')),
+                    'export_path': fi.get('export_path'),
+                })
+    return out
+
+
+def file_restored(attached, file_name, message_index):
+    """True, если файл уже прикреплён (запись в data/chanks/attachments.json)."""
+    for a in attached or []:
+        if not isinstance(a, dict):
+            continue
+        if (a.get('file_name') or '') != file_name:
+            continue
+        mi = a.get('message_index')
+        if mi is None or mi == message_index:
+            return True
+    return False
+
+
+def build_attachments_report(entries, attached_map):
+    """Чаты с файлами (не-картинками): строки реестра/отчёта (issue-p1-26)."""
+    rows = []
+    for entry in entries:
+        session = entry['session']
+        sid = session.get('id')
+        attached = attached_map.get(sid) or []
+        files = []
+        for ref in collect_file_refs(session):
+            if ref['is_image']:
+                continue
+            files.append({
+                'file_name': ref['file_name'],
+                'file_size': ref['file_size'],
+                'message_index': ref['message_index'],
+                'restored': file_restored(attached, ref['file_name'], ref['message_index']),
+            })
+        if not files:
+            continue
+        rows.append({
+            'id': sid,
+            'title': session.get('title') or 'Без названия',
+            'updated_at': session.get('updated_at'),
+            'files_count': len(files),
+            'total_size': sum(f['file_size'] or 0 for f in files),
+            'restored_count': sum(1 for f in files if f['restored']),
+            'files': files,
+        })
+    rows.sort(key=lambda r: (-r['total_size'], r['id'] or ''))
+    return rows
+
+
+def attachments_report_md(rows):
+    """Markdown-отчёт «чаты с вложенными файлами» (issue-p1-26)."""
+    total_files = sum(r['files_count'] for r in rows)
+    total_size = sum(r['total_size'] for r in rows)
+    restored = sum(r['restored_count'] for r in rows)
+    lines = [
+        '# Чаты с вложенными файлами',
+        '',
+        'Сгенерировано: %s' % now_iso(),
+        '',
+        '## Сводка',
+        '',
+        '| показатель | значение |',
+        '|---|---|',
+        '| чатов с файлами (не-картинками) | %d |' % len(rows),
+        '| файлов | %d |' % total_files,
+        '| суммарный размер | %s |' % (human_size(total_size) or '0 Б'),
+        '| восстановлено (share + attach) | %d из %d |' % (restored, total_files),
+        '',
+        '## Чаты (по убыванию суммарного размера)',
+        '',
+        '| № | Чат | Обновлён | Файлов | Размер | Восстановлено | Файлы |',
+        '|---|---|---|---|---|---|---|',
+    ]
+    for i, r in enumerate(rows, 1):
+        names = []
+        for f in r['files']:
+            size = human_size(f.get('file_size'))
+            item = '%s (%s)' % (f['file_name'], size) if size else f['file_name']
+            if f.get('restored'):
+                item += ' ✔'
+            names.append(item)
+        lines.append('| %d | `%s` «%s» | %s | %d | %s | %d/%d | %s |' % (
+            i, r['id'], r['title'], (r.get('updated_at') or '')[:10], r['files_count'],
+            human_size(r['total_size']) or '0 Б', r['restored_count'], r['files_count'],
+            ', '.join(names)))
+    lines += [
+        '',
+        '## Как восстановить',
+        '',
+        '1. Откройте чат в DeepSeek → «Поделиться» (Share) → скопируйте ссылку.',
+        '2. Скачайте вложения и прикрепите их к чату:',
+        '',
+        '```bash',
+        'python3 archives.py share <share-ссылка на чат>',
+        'python3 archives.py attach <share_id>',
+        '```',
+        '',
+        '3. Если файл скачан вручную:',
+        '',
+        '```bash',
+        'python3 archives.py attach --file <путь к файлу> --chat <id чата>',
+        '```',
+        '',
+        '4. Обновите чанки (ссылки появятся в тексте сообщений):',
+        '',
+        '```bash',
+        'python3 archives.py export',
+        '```',
+        '',
+    ]
+    return '\n'.join(lines)
+
+
+def load_expected_files(meta_dir):
+    """data/meta/attachments.jsonl -> {chat_id: [{'file_name', 'file_size', 'message_index', ...}]}.
+
+    Реестр «какие файлы и с каким именем должны быть в чате» (issue-p1-26); используется attach (P1-27).
+    """
+    path = os.path.join(meta_dir, ATTACHMENTS_REPORT_FILE)
+    expected = {}
+    if not os.path.isfile(path):
+        return expected
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                cid = row.get('id') if isinstance(row, dict) else None
+                if not cid:
+                    continue
+                expected[cid] = [x for x in (row.get('files') or []) if isinstance(x, dict)]
+    except OSError:
+        return {}
+    return expected
 
 
 
@@ -1363,13 +1535,178 @@ def cmd_share(args):
 
 
 
+def save_attachments_entries(out_dir, chat_id, entries, copied, source):
+    """Сливает записи в <out>/attachments.json (ключ: file_name + message_index) и печатает итог."""
+    chats = load_attachments(out_dir)
+
+    def _key(e):
+        return (e.get('file_name'), e.get('message_index'))
+
+    merged = {}
+    for e in chats.get(chat_id) or []:
+        if isinstance(e, dict):
+            merged[_key(e)] = e
+    for e in entries:
+        merged[_key(e)] = e
+
+    def _sort_key(e):
+        mi = e.get('message_index')
+        return (mi if isinstance(mi, int) else -1, e.get('file_name') or '')
+
+    chats[chat_id] = sorted(merged.values(), key=_sort_key)
+
+    os.makedirs(out_dir, exist_ok=True)
+    att_path = os.path.join(out_dir, ATTACHMENTS_FILE)
+    with open(att_path, 'w', encoding='utf-8') as f:
+        json.dump({
+            'schema': ATTACHMENTS_SCHEMA,
+            'generated_at': now_iso(),
+            'chats': chats,
+        }, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write('\n')
+
+    print('attach (%s) -> чат %s' % (source, chat_id))
+    for e in entries:
+        print('  + %s (%s) -> %s' % (e['file_name'], human_size(e['file_size']), e['path']))
+    print('Файлов прикреплено: %d (скопировано: %d), чатов в индексе: %d -> %s' % (
+        len(entries), copied, len(chats), rel_path(att_path)))
+    return 0
+
+
+def find_chats_by_title(out_dir, title):
+    """Чаты из index.json, в заголовке которых встречается подстрока (без учёта регистра)."""
+    index = load_index(out_dir) or {}
+    chats = index.get('chats') or {}
+    needle = (title or '').strip().lower()
+    if not needle:
+        return []
+    return [(cid, (info or {}).get('title') or '')
+            for cid, info in chats.items() if needle in ((info or {}).get('title') or '').lower()]
+
+
+def resolve_attach_chat(out_dir, args):
+    """chat_id по --chat (сверяется с index.json) или --title (подстрока заголовка)."""
+    index = load_index(out_dir) or {}
+    chats = index.get('chats') or {}
+    if args.chat:
+        if chats and args.chat not in chats:
+            raise ValueError('чат %s не найден среди чанков (data/chanks/index.json)' % args.chat)
+        return args.chat
+    if args.title:
+        matches = find_chats_by_title(out_dir, args.title)
+        if not matches:
+            raise ValueError('чат с заголовком «%s» не найден' % args.title)
+        if len(matches) > 1:
+            raise ValueError('несколько чатов подходят под «%s» — укажите --chat: %s' % (
+                args.title, ', '.join('%s «%s»' % (cid, t) for cid, t in matches)))
+        return matches[0][0]
+    return None
+
+
+def attach_local_files(args, out_dir, meta_dir, local_files):
+    """Прикрепляет локальные файлы (скачанные вручную) по реестру data/meta/attachments.jsonl."""
+    try:
+        chat_id = resolve_attach_chat(out_dir, args)
+    except ValueError as e:
+        print('Ошибка: %s' % e, file=sys.stderr)
+        return 1
+    if not chat_id:
+        print('Ошибка: укажите чат: --chat <chat_id> или --title <подстрока заголовка>',
+              file=sys.stderr)
+        return 1
+
+    expected = load_expected_files(meta_dir).get(chat_id) or []
+    target_dir = os.path.join(out_dir, 'files', chat_id)
+    os.makedirs(target_dir, exist_ok=True)
+
+    entries = []
+    copied = 0
+    for path in local_files:
+        if not os.path.isfile(path):
+            print('Ошибка: файл не найден: %s' % path, file=sys.stderr)
+            return 1
+        name = safe_file_name(args.name or os.path.basename(path))
+        match = None
+        for exp in expected:
+            if (exp.get('file_name') or '') == name:
+                match = exp
+                break
+        message_index = args.message_index if args.message_index is not None else (
+            match.get('message_index') if match else None)
+        size = os.path.getsize(path)
+        exp_size = match.get('file_size') if match else None
+        if exp_size and int(exp_size) != size:
+            print('  ! размер %s: локально %d, в архиве %s — прикрепляется как есть'
+                  % (name, size, exp_size), file=sys.stderr)
+        dst = os.path.join(target_dir, name)
+        if not os.path.isfile(dst) or os.path.getsize(dst) != size:
+            shutil.copyfile(path, dst)
+            copied += 1
+        entries.append({
+            'file_name': name,
+            'path': rel_path(dst).replace(os.sep, '/'),
+            'file_id': '',
+            'file_size': size,
+            'sha256': sha256_file(dst),
+            'share_id': '',
+            'message_index': message_index,
+        })
+    return save_attachments_entries(out_dir, chat_id, entries, copied, 'локальные файлы')
+
+
+def cmd_attachments(args):
+    """Реестр и отчёт «чаты с вложенными файлами» (issue-p1-26)."""
+    data_dir = os.path.join(script_dir, args.data_dir)
+    out_dir = os.path.join(script_dir, args.out)
+    chanks_dir = os.path.join(script_dir, args.chanks)
+    active = collect_active_sessions(data_dir)
+    if active is None:
+        print('Ошибка: в %s нет архивов (*.zip)' % rel_path(data_dir), file=sys.stderr)
+        return 1
+    attached_map = load_attachments(chanks_dir)
+    rows = build_attachments_report(list(active.values()), attached_map)
+    os.makedirs(out_dir, exist_ok=True)
+    jsonl_path = os.path.join(out_dir, ATTACHMENTS_REPORT_FILE)
+    with open(jsonl_path, 'w', encoding='utf-8') as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + '\n')
+    md_path = os.path.join(out_dir, ATTACHMENTS_REPORT_MD)
+    with open(md_path, 'w', encoding='utf-8') as f:
+        f.write(attachments_report_md(rows))
+    print('Чатов с файлами (не-картинками): %d, файлов: %d, восстановлено: %d' % (
+        len(rows), sum(r['files_count'] for r in rows), sum(r['restored_count'] for r in rows)))
+    print('Записано: %s, %s' % (rel_path(jsonl_path), rel_path(md_path)))
+    return 0
+
+
+
 def cmd_attach(args):
-    """Прикрепляет скачанные по share-ссылке файлы к чату (issue-p1-25).
+    """Прикрепляет файлы к чату: из шары (share_id) или локальные (--file/--files-dir).
 
     Файлы копируются в <out>/files/<chat_id>/ и описываются в <out>/attachments.json;
     export при следующем запуске подставит ссылки в текст сообщений.
     """
-    share_ref = (args.share or '').strip()
+    out_dir = os.path.join(script_dir, args.out)
+    meta_dir = os.path.join(script_dir, args.meta)
+
+    local_files = list(args.file or [])
+    if args.files_dir:
+        if os.path.isdir(args.files_dir):
+            local_files += [os.path.join(args.files_dir, n)
+                            for n in sorted(os.listdir(args.files_dir))
+                            if os.path.isfile(os.path.join(args.files_dir, n))]
+        else:
+            print('Ошибка: каталог не найден: %s' % args.files_dir, file=sys.stderr)
+            return 1
+    if local_files:
+        return attach_local_files(args, out_dir, meta_dir, local_files)
+
+    if not args.share:
+        print('Ошибка: укажите --file/--files-dir (локальный файл) или share_id/каталог шары',
+              file=sys.stderr)
+        return 1
+
+    share_ref = args.share.strip()
     share_root = os.path.join(script_dir, args.share_dir)
     if os.path.isdir(share_ref):
         share_dir = os.path.abspath(share_ref)
@@ -1427,40 +1764,8 @@ def cmd_attach(args):
         print('Ошибка: в %s нет файлов для прикрепления' % rel_path(share_dir), file=sys.stderr)
         return 1
 
-    chats = load_attachments(out_dir)
-
-    def _key(e):
-        return (e.get('file_name'), e.get('message_index'))
-
-    merged = {}
-    for e in chats.get(chat_id) or []:
-        if isinstance(e, dict):
-            merged[_key(e)] = e
-    for e in entries:
-        merged[_key(e)] = e
-
-    def _sort_key(e):
-        mi = e.get('message_index')
-        return (mi if isinstance(mi, int) else -1, e.get('file_name') or '')
-
-    chats[chat_id] = sorted(merged.values(), key=_sort_key)
-
-    os.makedirs(out_dir, exist_ok=True)
-    att_path = os.path.join(out_dir, ATTACHMENTS_FILE)
-    with open(att_path, 'w', encoding='utf-8') as f:
-        json.dump({
-            'schema': ATTACHMENTS_SCHEMA,
-            'generated_at': now_iso(),
-            'chats': chats,
-        }, f, ensure_ascii=False, indent=2, sort_keys=True)
-        f.write('\n')
-
-    print('attach %s -> чат %s' % (meta.get('share_id') or rel_path(share_dir), chat_id))
-    for e in entries:
-        print('  + %s (%s) -> %s' % (e['file_name'], human_size(e['file_size']), e['path']))
-    print('Файлов прикреплено: %d (скопировано: %d), чатов в индексе: %d -> %s' % (
-        len(entries), copied, len(chats), rel_path(att_path)))
-    return 0
+    return save_attachments_entries(
+        out_dir, chat_id, entries, copied, meta.get('share_id') or rel_path(share_dir))
 
 
 
@@ -1501,14 +1806,37 @@ def main(argv=None):
                               help='таймаут HTTP-запроса в секундах (по умолчанию 60)')
 
     attach_parser = sub.add_parser(
-        'attach', help='прикрепить скачанные по share-ссылке файлы к чату (attachments.json)')
-    attach_parser.add_argument('share', help='share_id или путь к каталогу шары (data/share/<id>)')
+        'attach', help='прикрепить файлы к чату: из share-ссылки или локальные (attachments.json)')
+    attach_parser.add_argument('share', nargs='?', default=None,
+                               help='share_id или путь к каталогу шары (data/share/<id>)')
+    attach_parser.add_argument('--file', action='append', default=None,
+                               help='локальный файл (скачанный вручную); можно несколько раз')
+    attach_parser.add_argument('--files-dir', default=None,
+                               help='каталог с локальными файлами')
+    attach_parser.add_argument('--name', default=None,
+                               help='имя файла в чате (если отличается от локального)')
+    attach_parser.add_argument('--message-index', type=int, default=None,
+                               help='номер сообщения (по умолчанию — из реестра meta/attachments.jsonl)')
     attach_parser.add_argument('--chat', default=None,
                                help='chat_id (по умолчанию — local_chat.id из meta.json шары)')
+    attach_parser.add_argument('--title', default=None,
+                               help='подстрока заголовка чата (для локальных файлов)')
     attach_parser.add_argument('--share-dir', default=DEFAULT_SHARE_DIR,
                                help='каталог шар (по умолчанию %s)' % DEFAULT_SHARE_DIR)
+    attach_parser.add_argument('--meta', default=DEFAULT_OUT_DIR,
+                               help='каталог метаданных с реестром (по умолчанию %s)' % DEFAULT_OUT_DIR)
     attach_parser.add_argument('--out', default=DEFAULT_CHANKS_DIR,
                                help='каталог чанков (по умолчанию %s)' % DEFAULT_CHANKS_DIR)
+
+    attachments_parser = sub.add_parser(
+        'attachments', help='реестр и отчёт «чаты с вложенными файлами» (attachments.jsonl/md)')
+    attachments_parser.add_argument('--data-dir', default=DEFAULT_DATA_DIR,
+                                    help='каталог с архивами (по умолчанию %s)' % DEFAULT_DATA_DIR)
+    attachments_parser.add_argument('--out', default=DEFAULT_OUT_DIR,
+                                    help='каталог для метаданных (по умолчанию %s)' % DEFAULT_OUT_DIR)
+    attachments_parser.add_argument('--chanks', default=DEFAULT_CHANKS_DIR,
+                                    help='каталог чанков с attachments.json (по умолчанию %s)'
+                                    % DEFAULT_CHANKS_DIR)
 
     args = parser.parse_args(argv)
     if args.command == 'scan':
@@ -1521,6 +1849,8 @@ def main(argv=None):
         return cmd_share(args)
     if args.command == 'attach':
         return cmd_attach(args)
+    if args.command == 'attachments':
+        return cmd_attachments(args)
     parser.print_help()
     return 1
 

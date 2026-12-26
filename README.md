@@ -157,12 +157,15 @@ markdown-список ссылок `- [Заголовок](url) — Site Name` (
 ```bash
 python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.jsonl
 python3 archives.py duplicates  # -> data/meta/duplicates.md
+python3 archives.py attachments # -> data/meta/attachments.jsonl, data/meta/attachments.md
 python3 archives.py export      # -> data/chanks/data_###.js + data/chanks/index.json
 python3 archives.py export --rebuild   # полная пересборка чанков и индекса
 
 # публичная share-ссылка на чат: share.json + вложения + meta.json
 python3 archives.py share https://chat.deepseek.com/share/<share_id>
 python3 archives.py attach <share_id>   # прикрепить файлы к чату -> data/chanks/attachments.json
+# файл, скачанный вручную (чат — по id или по подстроке заголовка)
+python3 archives.py attach --file ~/Downloads/'CIS Downloads.html' --title "Скрипт для скачивания PDF"
 
 # явные пути и размер чанка
 python3 archives.py scan --data-dir data --out data/meta
@@ -177,6 +180,13 @@ python3 archives.py export --chunk-size 1 --out data/chanks
 - `data/meta/chats.jsonl` — по строке на уникальный чат (`id`): `title`, `pinned`,
   `has_thinking`, `has_search`, `message_count`, `content_hash`, `status`, вхождения в архивы,
   вложения;
+- `data/meta/attachments.jsonl` (`attachments`) — **реестр**: какие файлы (не-картинки) и с
+  каким именем должны быть в чате: `id`, `title`, `updated_at`, `files_count`, `total_size`,
+  `restored_count`, `files`: `file_name`, `file_size`, `message_index`, `restored`
+  (сортировка по `total_size` убыв.);
+- `data/meta/attachments.md` (`attachments`) — отчёт «чаты с вложенными файлами»: сводка,
+  таблица чатов (по убыванию объёма файлов, с отметкой восстановленных ✔) и раздел
+  «Как восстановить» (какие чаты расшарить);
 - `data/meta/duplicates.md` — отчёт: `duplicate` (точные дубли), `extended` (чат дописан
   в новом архиве), `conflict` (расхождение — ручной разбор), `content-copy` (одинаковое
   содержимое под разными `id` — ручной разбор), `title-collision` (одинаковые заголовки —
@@ -245,6 +255,43 @@ python3 archives.py export     # при следующем запуске ссы
   (у неприкреплённых файлов остаётся пометка «файл не входит в выгрузку»);
 - `export --rebuild` сохраняет прикреплённые файлы в `data/chanks/files/`.
 
+### Реестр «что должно быть в чате» и отчёт `attachments`
+
+`attachments` читает архивы и пишет реестр ожидаемых файлов + отчёт:
+
+```bash
+python3 archives.py attachments
+# Чатов с файлами (не-картинками): 60, файлов: 334, восстановлено: 1
+# Записано: data/meta/attachments.jsonl, data/meta/attachments.md
+```
+
+- `data/meta/attachments.jsonl` — **реестр**: по чату список `files` с `file_name`,
+  `file_size`, `message_index`, `restored` (сверка с `data/chanks/attachments.json`);
+- `data/meta/attachments.md` — отчёт: сводка, таблица чатов по убыванию объёма файлов и
+  раздел «Как восстановить» — сразу видно, **какие чаты расшарить**;
+- отчёт перегенерируется по архивам, `attachments.json` (что прикреплено) — отдельный файл.
+
+### Файлы, скачанные вручную (`attach --file/--files-dir`)
+
+Если файл скачан не через `share`, а вручную, его прикрепляют по реестру
+`data/meta/attachments.jsonl` — оттуда берутся каноническое имя и `message_index`:
+
+```bash
+# чат по подстроке заголовка или по --chat <id>; можно несколько --file / --files-dir
+python3 archives.py attach --file ~/Downloads/'CIS Downloads.html' --title "Скрипт для скачивания PDF"
+# локальное имя отличается от имени в чате
+python3 archives.py attach --file ~/Downloads/'document (1).html' --name 'CIS Downloads.html' --title '…'
+python3 archives.py attach --files-dir ~/Downloads/cis --chat 4e0c81e3-5552-489f-aa7d-81579fbf85b5
+```
+
+- в `data/chanks/files/<chat_id>/` файл сохраняется под именем из реестра (или `--name`),
+  `message_index` берётся из реестра (или `--message-index`, иначе `null` — ссылка
+  подставится в сообщение, где встречается файл с таким именем);
+- если размер локального файла не совпадает с `file_size` из реестра — предупреждение
+  (файл всё равно прикрепляется);
+- `share_id` у такой записи пустой; `--title` при нескольких совпадениях печатает кандидатов
+  и просит уточнить `--chat`.
+
 Ключ идентичности чата — `id` (uuid); актуальная версия — max(`updated_at`), затем
 max(`message_count`). `content_hash` считается по нормализованным `messages` (без эфемерных
 полей `results[].signature`, `elapsed_secs`, `accumulated_token_usage`, `export_path`).
@@ -291,8 +338,8 @@ node tests/run-tests.js issue-p1-  # фильтр по id
 
 Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
 фикстуры-архивы собираются во временных каталогах, `archives.py share` проверяется на локальной
-HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **87 passed, 3 failed**
-(15 guard-тестов + 72 приёмочных; 3 красных — открытый issue P1-26) — см. `issues/README.md`.
+HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **94 passed, 0 failed**
+(15 guard-тестов + 79 приёмочных); все 27 issue закрыты — см. `issues/README.md`.
 
 ## Ограничения
 

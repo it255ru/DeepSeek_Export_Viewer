@@ -1843,6 +1843,137 @@ module.exports = [
         assert.ok(md.indexOf('archives.py export') !== -1, 'нет команды export:\n' + md);
       });
     }
+  },
+
+  // ---- P1-27: attach локальных файлов по реестру data/meta/attachments.jsonl ----
+  {
+    id: 'issue-p1-27a',
+    name: 'attach --file: локальный файл прикрепляется по реестру (имя и message_index)',
+    run() {
+      withReportWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        runArchives(dir, ['attachments']);
+        const localDir = path.join(dir, 'Downloads');
+        fs.mkdirSync(localDir);
+        const localFile = path.join(localDir, 'a.log');
+        const body = 'x'.repeat(31118);
+        fs.writeFileSync(localFile, body);
+
+        const out = runArchives(dir, ['attach', '--file', localFile, '--title', 'Чат с файлами']);
+        const target = path.join(dir, 'data', 'chanks', 'files', ID_P, 'a.log');
+        assert.ok(fs.existsSync(target), 'файл не скопирован: ' + target);
+        assert.strictEqual(fs.readFileSync(target, 'utf8'), body);
+
+        const att = JSON.parse(fs.readFileSync(
+          path.join(dir, 'data', 'chanks', 'attachments.json'), 'utf8'));
+        assert.strictEqual(att.chats[ID_P].length, 1);
+        const e = att.chats[ID_P][0];
+        assert.strictEqual(e.file_name, 'a.log');
+        assert.strictEqual(e.message_index, 0, 'message_index должен браться из реестра');
+        assert.strictEqual(e.share_id, '');
+        assert.strictEqual(e.file_size, 31118);
+        assert.strictEqual(e.sha256, crypto.createHash('sha256').update(body).digest('hex'));
+        assert.ok(/Файлов прикреплено: 1/.test(out), 'нет итоговой строки:\n' + out);
+
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_P).data[0];
+        assert.strictEqual(
+          conv.mapping['1'].message.fragments[0].content,
+          'посмотри файлы\n\n_Вложения:_ [a.log](data/chanks/files/' + ID_P +
+          '/a.log) (30,4 КБ), b.json (11,5 КБ) — файл не входит в выгрузку'
+        );
+      });
+    }
+  },
+  {
+    id: 'issue-p1-27b',
+    name: 'attach --file --name: локальное имя отличается — берётся имя из реестра',
+    run() {
+      withReportWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        runArchives(dir, ['attachments']);
+        const localDir = path.join(dir, 'Downloads');
+        fs.mkdirSync(localDir);
+        const localFile = path.join(localDir, 'document (1).txt');
+        fs.writeFileSync(localFile, 'b'.repeat(11747));
+
+        runArchives(dir, ['attach', '--file', localFile, '--name', 'b.json', '--chat', ID_P]);
+        const target = path.join(dir, 'data', 'chanks', 'files', ID_P, 'b.json');
+        assert.ok(fs.existsSync(target), 'файл не скопирован как b.json');
+        const att = JSON.parse(fs.readFileSync(
+          path.join(dir, 'data', 'chanks', 'attachments.json'), 'utf8'));
+        assert.strictEqual(att.chats[ID_P][0].file_name, 'b.json');
+        assert.strictEqual(att.chats[ID_P][0].message_index, 0);
+
+        runArchives(dir, ['export']);
+        const conv = findChunkByChatId(readChunks(dir), ID_P).data[0];
+        const content = conv.mapping['1'].message.fragments[0].content;
+        assert.ok(content.indexOf('[b.json](data/chanks/files/' + ID_P +
+          '/b.json) (11,5 КБ)') !== -1, 'нет ссылки на b.json:\n' + content);
+      });
+    }
+  },
+
+  {
+    id: 'issue-p1-27c',
+    name: 'attach --file: ошибки — несуществующий чат, неоднозначный --title, нет файла',
+    run() {
+      withReportWorkdir(function(dir) {
+        runArchives(dir, ['export']);
+        runArchives(dir, ['attachments']);
+        const localDir = path.join(dir, 'Downloads');
+        fs.mkdirSync(localDir);
+        const localFile = path.join(localDir, 'a.log');
+        fs.writeFileSync(localFile, 'a');
+
+        const badChat = runArchivesRaw(dir, ['attach', '--file', localFile, '--chat', 'nope']);
+        assert.notStrictEqual(badChat.status, 0, 'несуществующий чат должен давать код != 0');
+        assert.ok(/не найден/i.test(badChat.stderr), 'нет сообщения про чат:\n' + badChat.stderr);
+
+        const ambiguous = runArchivesRaw(dir, ['attach', '--file', localFile, '--title', 'Чат']);
+        assert.notStrictEqual(ambiguous.status, 0, 'неоднозначный --title должен давать код != 0');
+        assert.ok(ambiguous.stderr.indexOf(ID_P) !== -1 || ambiguous.stderr.indexOf(ID_G) !== -1,
+          'в ошибке нет списка кандидатов:\n' + ambiguous.stderr);
+
+        const noFile = runArchivesRaw(dir, ['attach', '--chat', ID_P]);
+        assert.notStrictEqual(noFile.status, 0, 'без файла/шары должен быть код != 0');
+        assert.ok(/--file|share/i.test(noFile.stderr), 'нет подсказки про --file/share:\n' + noFile.stderr);
+      });
+    }
+  },
+  {
+    id: 'issue-p1-27d',
+    name: 'attach: смешанные записи (шара 0 + ручная null) с одним file_name не ломают export',
+    run() {
+      const body = 'a'.repeat(31118);
+      const routes = shareRoutes({
+        requestText: 'посмотри файлы',
+        files: [shareFileRef(SHARE_TXT_ID, 'a.log', body, false)],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: body }
+        }
+      });
+      withShareStub(routes, function(base) {
+        withReportWorkdir(function(dir) {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          runArchives(dir, ['attach', SHARE_ID]);
+          // вторая запись с тем же file_name, но message_index: null (реестр не строили)
+          const localDir = path.join(dir, 'Downloads');
+          fs.mkdirSync(localDir);
+          const localFile = path.join(localDir, 'copy.bin');
+          fs.writeFileSync(localFile, body);
+          runArchives(dir, ['attach', '--file', localFile, '--name', 'a.log', '--chat', ID_P]);
+
+          const out = runArchives(dir, ['export']);
+          const conv = findChunkByChatId(readChunks(dir), ID_P).data[0];
+          const content = conv.mapping['1'].message.fragments[0].content;
+          assert.ok(content.indexOf('[a.log](data/chanks/files/' + ID_P + '/a.log)') !== -1,
+            'нет ссылки на a.log после смешанного attach:\n' + content);
+          assert.ok(/обновлено: 1/.test(out), 'чат должен обновиться:\n' + out);
+        });
+      });
+    }
   }
 
 ];

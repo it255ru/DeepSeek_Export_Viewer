@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26) |
+| Статус | ✅ Закрыт 26.12.2026 |
 | Важность | **P1** — планирование работ (какие чаты расшарить и извлечь файлы) |
 | Компонент | `archives.py`: новая подкоманда `attachments`; тесты `tests/archives.test.js` |
 | Тесты | `issue-p1-26a` … `issue-p1-26c` |
@@ -69,12 +70,12 @@ python3 archives.py attachments [--data-dir data] [--out data/meta] [--chanks da
 
 ## Критерий приёмки
 
-- [ ] `issue-p1-26a`: `attachments` пишет `attachments.jsonl` и `attachments.md`; в jsonl —
+- [x] `issue-p1-26a`: `attachments` пишет `attachments.jsonl` и `attachments.md`; в jsonl —
       только чаты с не-картинками, сортировка по `total_size` убыв., поля `files_count`,
       `total_size`, `restored_count`, `files[]` (`file_name`, `file_size`, `message_index`,
       `restored`); картинки не учитываются.
-- [ ] `issue-p1-26b`: после `share` + `attach` файл помечается восстановленным
+- [x] `issue-p1-26b`: после `share` + `attach` файл помечается восстановленным
       (`restored: true`, `restored_count` увеличивается, в md — «1/3»).
-- [ ] `issue-p1-26c`: `attachments.md` содержит сводку, таблицу с `id`/заголовком/именами
+- [x] `issue-p1-26c`: `attachments.md` содержит сводку, таблицу с `id`/заголовком/именами
       файлов/размерами и раздел «Как восстановить» с командами `share`/`attach`/`export`.
-- [ ] `node tests/run-tests.js` — все тесты зелёные; отчёт проверен на реальных архивах в `data/`.
+- [x] `node tests/run-tests.js` — все тесты зелёные; отчёт проверен на реальных архивах в `data/`.

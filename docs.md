@@ -41,6 +41,7 @@ python3 archives.py duplicates  # -> data/meta/duplicates.md
 python3 archives.py export      # -> data/chanks/data_###.js + index.json (+ files/ с картинками)
 python3 archives.py export --rebuild   # полная пересборка чанков, индекса и files/
 python3 archives.py export --chunk-size 1 --out data/chanks   # явные параметры
+python3 archives.py attachments # -> data/meta/attachments.jsonl (реестр) + attachments.md (отчёт)
 python3 archives.py share https://chat.deepseek.com/share/<id>  # -> data/share/<id>/
 python3 archives.py attach <share_id>   # файлы к чату -> data/chanks/attachments.json
 ```
@@ -64,6 +65,9 @@ python3 archives.py attach <share_id>   # файлы к чату -> data/chanks/
 - `data/share/<share_id>/` (`share`) — `share.json`, вложения из шары, `meta.json`;
 - `data/chanks/attachments.json` (`attach`) — прикреплённые файлы: `chats` (`chat_id` →
   `file_name`, `path`, `file_size`, `sha256`, `share_id`, `message_index`).
+- `data/meta/attachments.jsonl` (`attachments`) — реестр ожидаемых файлов: `id`, `title`,
+  `updated_at`, `files_count`, `total_size`, `restored_count`, `files` (`file_name`, `file_size`,
+  `message_index`, `restored`); `data/meta/attachments.md` — отчёт «чаты с вложенными файлами».
 
 Правила экспорта:
 
@@ -154,6 +158,45 @@ python3 archives.py attach <share_id|путь-к-шаре> [--chat <chat_id>] [-
      входит в выгрузку» (неприкреплённые файлы сохраняют пометку);
    - `export --rebuild` сохраняет прикреплённые файлы в `data/chanks/files/` (удаляются
      только посторонние файлы).
+
+
+## Реестр ожидаемых файлов и отчёт (`archives.py attachments`)
+
+```shell
+python3 archives.py attachments [--data-dir data] [--out data/meta] [--chanks data/chanks]
+```
+
+Читает архивы (актуальные версии чатов) и собирает все `FILE` с `is_image: false`
+(картинки не учитываются), сверяя с прикреплёнными (`data/chanks/attachments.json`):
+
+- `data/meta/attachments.jsonl` — **реестр**: по строке на чат —
+  `id`, `title`, `updated_at`, `files_count`, `total_size`, `restored_count`,
+  `files`: `[{file_name, file_size, message_index, restored}]`
+  (сортировка по `total_size` убыв., затем по `id`);
+- `data/meta/attachments.md` — отчёт: сводка (чатов/файлов/размер/восстановлено), таблица
+  чатов по убыванию объёма (id, заголовок, дата, файлов, размер, «восстановлено N/M»,
+  список файлов с ✔ у восстановленных) и раздел «Как восстановить» с командами
+  `share` → `attach` → `export` (и `attach --file` для ручных файлов).
+
+Реестр — источник правды «какие файлы и с каким именем должны быть в чате»: им пользуется
+`attach` (P1-27), по нему видно, какие чаты расшарить.
+
+## Файлы, скачанные вручную (`attach --file/--files-dir`)
+
+```shell
+python3 archives.py attach --file ~/Downloads/'CIS Downloads.html' --title "Скрипт для скачивания PDF"
+python3 archives.py attach --file ~/Downloads/'document (1).html' --name 'CIS Downloads.html' --chat <id>
+python3 archives.py attach --files-dir ~/Downloads/cis --chat <id>
+```
+
+- чат: `--chat <id>` (сверяется с `data/chanks/index.json`) или `--title <подстрока>`
+  (0 совпадений — ошибка, >1 — список кандидатов и код 1);
+- имя: `--name` или basename локального файла; `message_index` — из реестра
+  `data/meta/attachments.jsonl` по `(chat_id, file_name)`, иначе `--message-index`, иначе
+  `null` (ссылка подставится в сообщение, где встречается файл с таким именем);
+- несовпадение размера с `file_size` из реестра — предупреждение, файл прикрепляется;
+- запись в `data/chanks/attachments.json`: `share_id: ""`, `file_id: ""`, `sha256`/`file_size`
+  по локальному файлу; слияние идемпотентно (ключ `file_name` + `message_index`).
 
 
 ## `convert.py` (старый формат `conversations.json`)
