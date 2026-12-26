@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#25](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/25) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `ddf6de0` |
 | Важность | **P1** — новые возможности (файлы из share-ссылки становятся частью чата) |
 | Компонент | `archives.py`: подкоманда `attach`, `export` (`export_version` → 5); `data.html`; тесты `tests/archives.test.js`, `tests/ui.test.js` |
 | Тесты | `issue-p1-25a` … `issue-p1-25f` |
