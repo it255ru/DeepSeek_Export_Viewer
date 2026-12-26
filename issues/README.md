@@ -61,7 +61,7 @@
 | 29 | [issue-p1-29-message-rail.md](issue-p1-29-message-rail.md) | [#29](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/29) | Перемотка по сообщениям (rail как в веб-чате DeepSeek): тики, панель превью, клик-скролл | `issue-p1-29a` … `issue-p1-29e` | 26.12.2026, `6c2f584` |
 | 30 | [issue-p1-30-rail-hover.md](issue-p1-30-rail-hover.md) | [#30](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/30) | Перемотка: панель по наведению (не пропадает при переходе курсора), без нативного тултипа, лента в экран | `issue-p1-30a` … `issue-p1-30c` | 26.12.2026, `2e3b190` |
 | 31 | [issue-p1-31-rail-panel-rows.md](issue-p1-31-rail-panel-rows.md) | [#31](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/31) | Перемотка: панель не сжимает пункты (~9 строк + прокрутка) и показывает подсказку `title` | `issue-p1-31a` … `issue-p1-31c` | 26.12.2026, `f9fa8cd` |
-| 32 | [issue-p1-32-rail-window.md](issue-p1-32-rail-window.md) | [#32](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/32) | Перемотка: лента тиков показывает окно ~9 сообщений вокруг текущего (а не сплошную полосу из 388) | `issue-p1-32a` … `issue-p1-32c` | 26.12.2026, `HASH32` |
+| 32 | [issue-p1-32-rail-window.md](issue-p1-32-rail-window.md) | [#32](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/32) | Перемотка: лента тиков показывает окно ~9 сообщений вокруг текущего (а не сплошную полосу из 388) | `issue-p1-32a` … `issue-p1-32c` | 26.12.2026, `479d2f5` |
 
 ## Статус на 26.12.2026
 

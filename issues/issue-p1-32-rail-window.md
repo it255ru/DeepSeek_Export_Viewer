@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#32](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/32) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `479d2f5` |
 | Важность | **P1** — UX перемотки на длинных чатах (P1-29…P1-31) |
 | Компонент | `data.html` (CSS + JS), `tests/load-app.js`, `tests/ui.test.js` |
 | Тесты | `issue-p1-32a` … `issue-p1-32c` |
