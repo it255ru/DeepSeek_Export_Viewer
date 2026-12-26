@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## 2026-12-26
+
+### Новое
+
+- **P1-24** ([#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/24)):
+  `archives.py share <url|share_id>` — скачивание публичной share-ссылки DeepSeek
+  (`https://chat.deepseek.com/share/<id>`): `share.json` (ответ
+  `GET /api/v0/share/content?share_id=…`), вложения чата — включая не-картинки, которых нет
+  в выгрузке (`.html`, `.pdf`, `.log`, `.json`, `.txt`…) — и `meta.json` (`file_id`,
+  `file_size`, `saved_size`, `sha256`, `ty`, привязка `local_chat` к локальному чату и его
+  чанку). Файлы сохраняются в `data/share/<share_id>/` (в git не попадает).
+  Опции: `--out`, `--api-base`, `--file-base`, `--timeout`. Имена файлов обезвреживаются
+  (`../evil.txt` → `evil.txt`), дубли имён получают `.2`, `.3`…, повторный запуск
+  идемпотентен (уже скачанные файлы не перекачиваются), ошибка отдельного файла пишется в
+  `meta.json` (`error`) и даёт код возврата 1.
+- Проверено на реальной ссылке `https://chat.deepseek.com/share/n5miu2o9odigcqc9v6`:
+  `#!binbash.txt` 19 169 Б, sha256 `eae5dd7f15eba6899fdfb8c60cd59e81fe05df3e4767c5af2115cee7aa32445b`,
+  `local_chat` → «Скрипт установки Nextcloud» (`ca816af0-…`, `data/chanks/data_089.js`).
+
+### Тесты
+
+- `tests/archives.test.js` → `issue-p1-24a` … `issue-p1-24f` (6 тестов) на локальной
+  HTTP-заглушке `tests/share-stub.js` (127.0.0.1, эфемерный порт) — **без выхода в сеть**.
+- Итог: `node tests/run-tests.js` → **81 passed, 0 failed** (15 guard + 66 приёмочных);
+  все 24 issue закрыты.
+
+### Документация
+
+- `README.md`: команда `share`, формат `data/share/<share_id>/`, раздел «Публичная
+  share-ссылка: восстановление файлов», ограничения (не-картинки восстанавливаются по шаре).
+- `docs.md`: раздел «Публичные share-ссылки (`archives.py share`)».
+- `AGENTS.md`: команда `share`, назначение `archives.py`; `CHANGELOG.md`, `issues/README.md`.
+
+
+
 ## 2026-12-25
 
 Крупное обновление: поддержка актуальных выгрузок DeepSeek (**DeepSeek-V4.1-Flash-1214**,

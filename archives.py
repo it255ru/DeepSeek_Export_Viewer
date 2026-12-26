@@ -7,12 +7,14 @@
   scan        -> data/meta/archives.json, data/meta/chats.jsonl
   duplicates  -> data/meta/duplicates.md (дубли, дописанные версии, конфликты, заголовки)
   export      -> data/chanks/data_###.js — чанки в формате вьюера (mapping)
+  share       -> data/share/<share_id>/ — публичная share-ссылка: share.json, файлы, meta.json
 
 Запуск:
   python3 archives.py scan
   python3 archives.py duplicates
   python3 archives.py export
   python3 archives.py export --chunk-size 1 --out data/chanks
+  python3 archives.py share https://chat.deepseek.com/share/<share_id>
 """
 
 import argparse
@@ -22,6 +24,9 @@ import os
 import re
 import shutil
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
 from collections import Counter
 from datetime import datetime, timezone
@@ -32,7 +37,16 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = 'data'
 DEFAULT_OUT_DIR = os.path.join('data', 'meta')
 DEFAULT_CHANKS_DIR = os.path.join('data', 'chanks')
+DEFAULT_SHARE_DIR = os.path.join('data', 'share')
 SCHEMA_VERSION = 1
+
+# Публичные share-ссылки DeepSeek (issue-p1-24): API чата и хост файлов
+SHARE_API_BASE = 'https://chat.deepseek.com'
+SHARE_FILE_BASE = 'https://files.deepseeksvc.com'
+SHARE_SCHEMA = 1
+SHARE_URL_RE = re.compile(r'(?:share/|share_id=)([A-Za-z0-9_-]+)')
+BROWSER_UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
+              'Chrome/120.0.0.0 Safari/537.36')
 
 # Типы фрагментов, текст которых попадает в экспорт для вьюера
 TEXT_FRAGMENT_TYPES = ('REQUEST', 'RESPONSE', 'TEMPLATE_RESPONSE')
@@ -987,6 +1001,273 @@ def cmd_duplicates(args):
     return 0
 
 
+def parse_share_id(value):
+    """share_id из ссылки https://chat.deepseek.com/share/<id> (или из самого id)."""
+    value = (value or '').strip()
+    m = SHARE_URL_RE.search(value)
+    if m:
+        return m.group(1)
+    if re.match(r'^[A-Za-z0-9_-]{6,}$', value):
+        return value
+    return None
+
+
+def http_get(url, timeout=60, headers=None):
+    """GET без исключений: (status, body, content_type); status None при сетевой ошибке."""
+    req = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.getcode(), resp.read(), resp.headers.get('Content-Type', '')
+    except urllib.error.HTTPError as e:
+        try:
+            body = e.read()
+        except Exception:
+            body = b''
+        return e.code, body, (e.headers.get('Content-Type', '') if e.headers else '')
+    except Exception as e:  # URLError, socket.timeout, ...
+        return None, str(e).encode('utf-8'), ''
+
+
+def fetch_share(share_id, share_url, api_base, timeout):
+    """GET /api/v0/share/content?share_id=... -> (сырой ответ, biz_data шары)."""
+    url = api_base.rstrip('/') + '/api/v0/share/content?share_id=' + urllib.parse.quote(share_id)
+    status, body, _ctype = http_get(url, timeout, {
+        'User-Agent': BROWSER_UA,
+        'Accept': 'application/json, text/plain, */*',
+        'Referer': share_url,
+    })
+    text = body.decode('utf-8', 'replace')
+    if status != 200 or not text.lstrip().startswith('{'):
+        snippet = ' '.join(text[:120].split())
+        raise ValueError(
+            'share/content недоступен (HTTP %s) — ответ не JSON (возможно, WAF-челлендж): %s'
+            % (status, snippet))
+    try:
+        raw = json.loads(text)
+    except ValueError:
+        snippet = ' '.join(text[:120].split())
+        raise ValueError('share/content: ответ не JSON: %s' % snippet)
+    if raw.get('code') not in (0, None):
+        raise ValueError('share/content: code=%s, msg=%s' % (raw.get('code'), raw.get('msg')))
+    data = raw.get('data') or {}
+    biz = data.get('biz_data') if isinstance(data.get('biz_data'), dict) else data
+    if not isinstance(biz, dict) or not isinstance(biz.get('messages'), list):
+        raise ValueError('share/content: в ответе нет data.biz_data.messages')
+    return raw, biz
+
+
+def share_files(biz):
+    """Вложения шары из messages[].fragments[] (type == FILE)."""
+    out = []
+    for mi, msg in enumerate(biz.get('messages') or []):
+        if not isinstance(msg, dict):
+            continue
+        for fr in msg.get('fragments') or []:
+            if not isinstance(fr, dict) or fr.get('type') != 'FILE':
+                continue
+            for fi in fr.get('files') or []:
+                if not isinstance(fi, dict) or not fi.get('file_name'):
+                    continue
+                signed = fi.get('signed_path') or ''
+                fid = fi.get('id') or ''
+                if fid.startswith('file-'):
+                    fid = fid[len('file-'):]
+                if not fid:
+                    m = re.search(r'file_id=([0-9a-fA-F-]+)', signed)
+                    fid = m.group(1) if m else ''
+                out.append({
+                    'message_index': mi,
+                    'file_id': fid,
+                    'file_name': fi['file_name'],
+                    'file_size': fi.get('file_size'),
+                    'is_image': bool(fi.get('is_image')),
+                    'token_usage': fi.get('token_usage'),
+                    'signed_path': signed,
+                })
+    return out
+
+
+def share_file_url(file_base, signed_path, ty):
+    """URL файла шары: {file-base}/api<signed_path>&ty=<r|p>."""
+    base = file_base.rstrip('/')
+    path = signed_path if signed_path.startswith('/api/') else '/api' + signed_path
+    sep = '&' if '?' in path else '?'
+    return base + path + sep + 'ty=' + ty
+
+
+def download_share_file(file_base, item, timeout):
+    """Скачивает файл шары: ty=r для текста, ty=p для изображений; при неудаче — второй вариант."""
+    signed = item.get('signed_path')
+    if not signed:
+        raise ValueError('нет signed_path')
+    order = ('p', 'r') if item.get('is_image') else ('r', 'p')
+    errors = []
+    for ty in order:
+        url = share_file_url(file_base, signed, ty)
+        status, body, _ctype = http_get(url, timeout, {'User-Agent': BROWSER_UA})
+        if status == 200:
+            return body, ty
+        errors.append('ty=%s -> HTTP %s' % (ty, status))
+    raise ValueError('файл недоступен (%s)' % ', '.join(errors))
+
+
+def share_file_name(name):
+    """Безопасное имя файла шары: без каталогов, ведущих точек и подчёркиваний."""
+    name = (name or '').replace('\\', '/')
+    name = name.split('/')[-1]
+    name = safe_file_name(name).lstrip('._')
+    return name or 'file'
+
+
+def unique_share_name(used, name):
+    """Имя внутри каталога шары: дубли получают суффикс .2, .3…"""
+    base, ext = os.path.splitext(name)
+    candidate = name
+    i = 2
+    while candidate in used:
+        candidate = '%s.%d%s' % (base, i, ext)
+        i += 1
+    used.add(candidate)
+    return candidate
+
+
+
+def find_local_chat(biz, chanks_dir):
+    """Локальный чат в data/chanks/data_*.js: по первому REQUEST шары, затем по именам файлов."""
+    if not os.path.isdir(chanks_dir):
+        return None
+    queries = []
+    for msg in biz.get('messages') or []:
+        if not isinstance(msg, dict):
+            continue
+        for fr in msg.get('fragments') or []:
+            if isinstance(fr, dict) and fr.get('type') == 'REQUEST' and fr.get('content'):
+                prefix = fr['content'].strip().split('\n')[0][:60]
+                if len(prefix) >= 4:
+                    queries.append(json.dumps(prefix, ensure_ascii=False)[1:-1])
+        if queries:
+            break
+    for item in share_files(biz):
+        if not item.get('is_image') and len(item['file_name']) >= 6:
+            queries.append(json.dumps(item['file_name'], ensure_ascii=False)[1:-1])
+
+    names = sorted(f for f in os.listdir(chanks_dir) if re.match(r'^data_\d+\.js$', f))
+    for query in queries:
+        for name in names:
+            path = os.path.join(chanks_dir, name)
+            try:
+                with open(path, encoding='utf-8') as f:
+                    text = f.read()
+            except OSError:
+                continue
+            if query not in text:
+                continue
+            try:
+                conversations = read_chunk_conversations(path)
+            except ValueError:
+                continue
+            for conv in conversations:
+                if isinstance(conv, dict) and query in json.dumps(conv, ensure_ascii=False):
+                    return {
+                        'id': conv.get('id'),
+                        'title': conv.get('title'),
+                        'chunk': rel_path(path).replace(os.sep, '/'),
+                    }
+    return None
+
+
+def cmd_share(args):
+    share_id = parse_share_id(args.url)
+    if not share_id:
+        print('Ошибка: не удалось извлечь share_id из «%s» '
+              '(ожидается ссылка вида https://chat.deepseek.com/share/<id>)' % args.url,
+              file=sys.stderr)
+        return 1
+    share_url = args.url.strip() if args.url.strip().startswith('http') \
+        else SHARE_API_BASE + '/share/' + share_id
+    try:
+        raw, biz = fetch_share(share_id, share_url, args.api_base, args.timeout)
+    except ValueError as e:
+        print('Ошибка: %s' % e, file=sys.stderr)
+        return 1
+
+    out_dir = os.path.join(script_dir, args.out, share_id)
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, 'share.json'), 'w', encoding='utf-8') as f:
+        json.dump(raw, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+
+    messages = biz.get('messages') or []
+    print('share %s: чат «%s», сообщений %d' % (share_id, biz.get('title') or '', len(messages)),
+          flush=True)
+
+    used = set()
+    files_meta = []
+    failed = 0
+    for item in share_files(biz):
+        name = unique_share_name(used, share_file_name(item['file_name']))
+        target = os.path.join(out_dir, name)
+        entry = {
+            'file_name': name,
+            'file_id': item.get('file_id') or '',
+            'is_image': item.get('is_image'),
+            'file_size': item.get('file_size'),
+            'token_usage': item.get('token_usage'),
+            'message_index': item.get('message_index'),
+        }
+        expected = item.get('file_size')
+        if os.path.isfile(target) and expected is not None \
+                and os.path.getsize(target) == int(expected):
+            size = os.path.getsize(target)
+            entry.update({
+                'saved_size': size, 'sha256': sha256_file(target),
+                'downloaded': False, 'ty': None,
+            })
+            files_meta.append(entry)
+            print('  = %s (%s) — уже скачан' % (name, human_size(size)))
+            continue
+        try:
+            data, ty = download_share_file(args.file_base, item, args.timeout)
+        except ValueError as e:
+            failed += 1
+            entry['error'] = str(e)
+            files_meta.append(entry)
+            print('  ! %s — ошибка: %s' % (name, e), file=sys.stderr)
+            continue
+        with open(target, 'wb') as f:
+            f.write(data)
+        entry.update({
+            'saved_size': len(data), 'sha256': hashlib.sha256(data).hexdigest(),
+            'downloaded': True, 'ty': ty,
+        })
+        files_meta.append(entry)
+        print('  + %s (%s, ty=%s) -> %s' % (name, human_size(len(data)), ty, rel_path(target)))
+
+    local_chat = find_local_chat(biz, os.path.join(script_dir, DEFAULT_CHANKS_DIR))
+    meta = {
+        'schema': SHARE_SCHEMA,
+        'generated_at': now_iso(),
+        'share_url': share_url,
+        'share_id': share_id,
+        'title': biz.get('title') or '',
+        'model_type': biz.get('model_type'),
+        'messages': len(messages),
+        'local_chat': local_chat,
+        'files': files_meta,
+        'failed': failed,
+    }
+    with open(os.path.join(out_dir, 'meta.json'), 'w', encoding='utf-8') as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+
+    print('Файлов: %d (ошибок: %d) -> %s' % (len(files_meta), failed, rel_path(out_dir)))
+    if local_chat:
+        print('  локальный чат: %s — %s (%s)' % (
+            local_chat['id'], local_chat['title'], local_chat['chunk']))
+    return 1 if failed else 0
+
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description='Архивы выгрузки DeepSeek: метаданные, дубли чатов, экспорт в чанки вьюера')
@@ -1011,6 +1292,18 @@ def main(argv=None):
     export_parser.add_argument('--rebuild', action='store_true',
                               help='полная пересборка: удалить прежние data_*.js и index.json')
 
+    share_parser = sub.add_parser(
+        'share', help='скачать публичную share-ссылку DeepSeek: share.json, вложения, meta.json')
+    share_parser.add_argument('url', help='ссылка https://chat.deepseek.com/share/<id> или сам share_id')
+    share_parser.add_argument('--out', default=DEFAULT_SHARE_DIR,
+                              help='каталог для шары (по умолчанию %s)' % DEFAULT_SHARE_DIR)
+    share_parser.add_argument('--api-base', default=SHARE_API_BASE,
+                              help='базовый URL API чата (по умолчанию %s)' % SHARE_API_BASE)
+    share_parser.add_argument('--file-base', default=SHARE_FILE_BASE,
+                              help='базовый URL файлов (по умолчанию %s)' % SHARE_FILE_BASE)
+    share_parser.add_argument('--timeout', type=int, default=60,
+                              help='таймаут HTTP-запроса в секундах (по умолчанию 60)')
+
     args = parser.parse_args(argv)
     if args.command == 'scan':
         return cmd_scan(args)
@@ -1018,6 +1311,8 @@ def main(argv=None):
         return cmd_duplicates(args)
     if args.command == 'export':
         return cmd_export(args)
+    if args.command == 'share':
+        return cmd_share(args)
     parser.print_help()
     return 1
 

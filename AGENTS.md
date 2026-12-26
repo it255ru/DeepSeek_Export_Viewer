@@ -7,7 +7,7 @@
 
 ```
 convert.py            # conversations.json -> data_###.js (чанки) + data.js
-archives.py           # архивы data/*.zip -> data/meta/ (archives.json, chats.jsonl, duplicates.md)
+archives.py           # data/*.zip -> data/meta/, data/chanks/ (export), data/share/ (share)
 data.html             # весь фронтенд: CSS + инлайн-скрипт + разметка
 data/                 # архивы выгрузки DeepSeek (содержимое НЕ коммитится, в git только .gitkeep)
 docs/adr/             # архитектурные решения (ADR): NNNN-<тема>.md
@@ -48,6 +48,7 @@ python3 archives.py scan        # -> data/meta/archives.json, data/meta/chats.js
 python3 archives.py duplicates  # -> data/meta/duplicates.md
 python3 archives.py export      # -> data/chanks/data_###.js + index.json (инкрементально)
 python3 archives.py export --rebuild   # полная пересборка
+python3 archives.py share <url>        # публичная share-ссылка -> data/share/<id>/ (файлы + meta.json)
 ```
 
 Красные тесты — это открытые issue (см. `issues/README.md`). Зелёные `guard-*` — уже

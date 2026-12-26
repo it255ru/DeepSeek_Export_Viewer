@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const { loadApp } = require('./load-app');
 
 const ROOT = path.join(__dirname, '..');
@@ -307,6 +307,129 @@ function withPlainWorkdir(fn) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// ---- фикстуры для P1-24 (archives.py share: публичная share-ссылка DeepSeek) ----
+
+const SHARE_ID = 'abc123def456';
+const SHARE_URL = 'https://chat.deepseek.com/share/' + SHARE_ID;
+const SHARE_TXT_ID = '7f032408-3ce6-46b1-b552-d19d2f87e45d';
+const SHARE_IMG_ID = '11111111-aaaa-4aaa-8aaa-111111111111';
+const SHARE_ID1 = '22222222-aaaa-4aaa-8aaa-222222222222';
+const SHARE_ID2 = '33333333-aaaa-4aaa-8aaa-333333333333';
+const SHARE_ID3 = '44444444-aaaa-4aaa-8aaa-444444444444';
+const SHARE_TXT_BODY = '#!/bin/bash\necho hello\n';
+const SHARE_IMG_BODY = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+
+function shareFileRef(fileId, name, body, isImage) {
+  const size = Buffer.isBuffer(body) ? body.length : Buffer.byteLength(body);
+  return {
+    id: 'file-' + fileId,
+    status: 'SUCCESS',
+    file_name: name,
+    from_share: true,
+    file_size: size,
+    model_kind: 'NORMAL',
+    token_usage: 5538,
+    error_code: null,
+    inserted_at: 1788769794.051,
+    updated_at: 1788769794.051,
+    signed_path: '/file?file_id=' + fileId + '&state=st-' + fileId.slice(0, 8),
+    is_image: !!isImage,
+    audit_result: null
+  };
+}
+
+function shareDownloadUrl(fileId, ty) {
+  return '/api/file?file_id=' + fileId + '&state=st-' + fileId.slice(0, 8) + '&ty=' + ty;
+}
+
+function shareResponse(files, requestText) {
+  return {
+    code: 0, msg: '', toast: null,
+    data: {
+      biz_code: 0, biz_msg: '', biz_toast: null,
+      biz_data: {
+        title: 'Shared Conversation',
+        model_type: 'default',
+        messages: [
+          {
+            message_id: 'm1', parent_id: null, role: 'USER', inserted_at: 1788769794.0,
+            fragments: [
+              { id: 'f1', type: 'FILE', files: files },
+              { type: 'REQUEST', content: requestText || 'Изучи скрипт и перечисли этапы' }
+            ]
+          },
+          {
+            message_id: 'm2', parent_id: 'm1', role: 'ASSISTANT', inserted_at: 1788769795.0,
+            fragments: [{ type: 'RESPONSE', content: 'Этап 1: подготовка' }]
+          }
+        ]
+      }
+    }
+  };
+}
+
+function shareRoutes(opts) {
+  const o = opts || {};
+  const files = o.files || [shareFileRef(SHARE_TXT_ID, '#!binbash.txt', SHARE_TXT_BODY, false)];
+  const routes = {};
+  routes['/api/v0/share/content?share_id=' + SHARE_ID] = o.contentStatus || {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(shareResponse(files, o.requestText))
+  };
+  Object.assign(routes, o.downloads || {});
+  return routes;
+}
+
+function sleepMs(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+// Запускает tests/share-stub.js (отдельный процесс), ждёт порт, отдаёт base-URL и файл лога запросов.
+function withShareStub(routes, fn) {
+  const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-share-stub-'));
+  const routesFile = path.join(stubDir, 'routes.json');
+  const portFile = path.join(stubDir, 'port.txt');
+  const logFile = path.join(stubDir, 'requests.log');
+  fs.writeFileSync(routesFile, JSON.stringify(routes));
+  fs.writeFileSync(logFile, '');
+  const child = spawn(process.execPath,
+    [path.join(__dirname, 'share-stub.js'), portFile, routesFile, logFile],
+    { stdio: 'ignore' });
+  try {
+    let port = '';
+    for (let i = 0; i < 100 && !port; i++) {
+      if (fs.existsSync(portFile)) port = fs.readFileSync(portFile, 'utf8').trim();
+      if (!port) sleepMs(50);
+    }
+    assert.ok(port, 'HTTP-заглушка tests/share-stub.js не запустилась');
+    return fn('http://127.0.0.1:' + port, logFile);
+  } finally {
+    try { child.kill('SIGKILL'); } catch (e) { /* ignore */ }
+    fs.rmSync(stubDir, { recursive: true, force: true });
+  }
+}
+
+function withShareWorkdir(fn) {
+  assert.ok(fs.existsSync(ARCHIVES_PY), 'нет archives.py — issue P1-24 ещё не реализован');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deev-share-'));
+  try {
+    fs.copyFileSync(ARCHIVES_PY, path.join(dir, 'archives.py'));
+    fn(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function runArchivesRaw(dir, args) {
+  const r = spawnSync('python3', ['archives.py'].concat(args || []), {
+    cwd: dir,
+    encoding: 'utf8'
+  });
+  return { status: r.status, stdout: String(r.stdout || ''), stderr: String(r.stderr || '') };
+}
+
 
 function readIndex(dir) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'chanks', 'index.json'), 'utf8'));
@@ -1202,7 +1325,238 @@ module.exports = [
         assert.ok(html.indexOf('файлы не входят в выгрузку') !== -1, 'нет пометки:\n' + html);
       });
     }
+  },
+  // ---- P1-24: archives.py share (публичная share-ссылка DeepSeek) ----
+  // HTTP-заглушка — tests/share-stub.js (127.0.0.1, эфемерный порт): сеть не используется.
+  {
+    id: 'issue-p1-24a',
+    name: 'share: скачивает share.json, вложения и meta.json в data/share/<share_id>/',
+    run() {
+      const routes = shareRoutes({
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: SHARE_TXT_BODY }
+        }
+      });
+      withShareStub(routes, function(base) {
+        withShareWorkdir(function(dir) {
+          const out = runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          const shareDir = path.join(dir, 'data', 'share', SHARE_ID);
+          const saved = path.join(shareDir, '#!binbash.txt');
+          assert.ok(fs.existsSync(saved), 'файл не сохранён: ' + saved);
+          assert.strictEqual(fs.readFileSync(saved, 'utf8'), SHARE_TXT_BODY);
+
+          const shareJson = JSON.parse(fs.readFileSync(path.join(shareDir, 'share.json'), 'utf8'));
+          assert.strictEqual(shareJson.code, 0, 'share.json должен содержать ответ API');
+
+          const meta = JSON.parse(fs.readFileSync(path.join(shareDir, 'meta.json'), 'utf8'));
+          assert.strictEqual(meta.schema, 1);
+          assert.strictEqual(meta.share_id, SHARE_ID);
+          assert.strictEqual(meta.share_url, SHARE_URL);
+          assert.strictEqual(meta.title, 'Shared Conversation');
+          assert.strictEqual(meta.messages, 2);
+          assert.strictEqual(meta.failed, 0);
+          assert.strictEqual(meta.local_chat, null);
+          assert.strictEqual(meta.files.length, 1);
+
+          const f = meta.files[0];
+          const expectedSize = Buffer.byteLength(SHARE_TXT_BODY);
+          assert.strictEqual(f.file_name, '#!binbash.txt');
+          assert.strictEqual(f.file_id, SHARE_TXT_ID);
+          assert.strictEqual(f.is_image, false);
+          assert.strictEqual(f.file_size, expectedSize);
+          assert.strictEqual(f.saved_size, expectedSize);
+          assert.strictEqual(f.ty, 'r');
+          assert.strictEqual(f.downloaded, true);
+          assert.strictEqual(
+            f.sha256,
+            crypto.createHash('sha256').update(SHARE_TXT_BODY).digest('hex')
+          );
+          assert.ok(/Файлов: 1/.test(out), 'нет итоговой строки:\n' + out);
+        });
+      });
+    }
+  },
+  {
+    id: 'issue-p1-24b',
+    name: 'share: текст качается с ty=r, изображение — с ty=p',
+    run() {
+      const routes = shareRoutes({
+        files: [
+          shareFileRef(SHARE_TXT_ID, '#!binbash.txt', SHARE_TXT_BODY, false),
+          shareFileRef(SHARE_IMG_ID, 'image.png', SHARE_IMG_BODY, true)
+        ],
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: SHARE_TXT_BODY },
+          [shareDownloadUrl(SHARE_IMG_ID, 'p')]: {
+            status: 200, body_base64: SHARE_IMG_BODY.toString('base64')
+          }
+        }
+      });
+      withShareStub(routes, function(base, logFile) {
+        withShareWorkdir(function(dir) {
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          const shareDir = path.join(dir, 'data', 'share', SHARE_ID);
+          assert.strictEqual(fs.readFileSync(path.join(shareDir, '#!binbash.txt'), 'utf8'), SHARE_TXT_BODY);
+          assert.deepStrictEqual(fs.readFileSync(path.join(shareDir, 'image.png')), SHARE_IMG_BODY);
+
+          const meta = JSON.parse(fs.readFileSync(path.join(shareDir, 'meta.json'), 'utf8'));
+          const txt = meta.files.find(f => f.file_id === SHARE_TXT_ID);
+          const img = meta.files.find(f => f.file_id === SHARE_IMG_ID);
+          assert.strictEqual(txt.ty, 'r');
+          assert.strictEqual(img.ty, 'p');
+          assert.strictEqual(img.is_image, true);
+
+          const log = fs.readFileSync(logFile, 'utf8');
+          assert.ok(log.indexOf(shareDownloadUrl(SHARE_TXT_ID, 'r')) !== -1,
+            'текст должен запрашиваться с ty=r:\n' + log);
+          assert.ok(log.indexOf(shareDownloadUrl(SHARE_IMG_ID, 'p')) !== -1,
+            'картинка должна запрашиваться с ty=p:\n' + log);
+          assert.ok(log.indexOf(shareDownloadUrl(SHARE_IMG_ID, 'r')) === -1,
+            'картинка не должна запрашиваться с ty=r:\n' + log);
+        });
+      });
+    }
+  },
+
+  {
+    id: 'issue-p1-24c',
+    name: 'share: имена обезврежены, дубли получают .2, повторный запуск не перекачивает файлы',
+    run() {
+      const evil = 'evil\n';
+      const one = 'first\n';
+      const two = 'second\n';
+      const routes = shareRoutes({
+        files: [
+          shareFileRef(SHARE_ID1, '../evil.txt', evil, false),
+          shareFileRef(SHARE_ID2, 'doc.txt', one, false),
+          shareFileRef(SHARE_ID3, 'doc.txt', two, false)
+        ],
+        downloads: {
+          [shareDownloadUrl(SHARE_ID1, 'r')]: { status: 200, body: evil },
+          [shareDownloadUrl(SHARE_ID2, 'r')]: { status: 200, body: one },
+          [shareDownloadUrl(SHARE_ID3, 'r')]: { status: 200, body: two }
+        }
+      });
+      withShareStub(routes, function(base, logFile) {
+        withShareWorkdir(function(dir) {
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          const shareDir = path.join(dir, 'data', 'share', SHARE_ID);
+          assert.strictEqual(fs.readFileSync(path.join(shareDir, 'evil.txt'), 'utf8'), evil);
+          assert.ok(!fs.existsSync(path.join(dir, 'data', 'evil.txt')),
+            'файл не должен выходить за каталог шары');
+          assert.ok(!fs.existsSync(path.join(dir, 'data', 'share', 'evil.txt')),
+            'файл не должен выходить за каталог шары');
+          assert.strictEqual(fs.readFileSync(path.join(shareDir, 'doc.txt'), 'utf8'), one);
+          assert.strictEqual(fs.readFileSync(path.join(shareDir, 'doc.2.txt'), 'utf8'), two);
+
+          const countDownloads = function() {
+            return fs.readFileSync(logFile, 'utf8')
+              .split('\n').filter(l => l.indexOf('/api/file?') !== -1).length;
+          };
+          const first = countDownloads();
+          assert.strictEqual(first, 3, 'ожидалось 3 скачивания:\n' + fs.readFileSync(logFile, 'utf8'));
+
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          assert.strictEqual(countDownloads(), first,
+            'повторный запуск не должен перекачивать уже скачанные файлы');
+          const meta = JSON.parse(fs.readFileSync(path.join(shareDir, 'meta.json'), 'utf8'));
+          assert.strictEqual(meta.files.length, 3, 'дубли имён не должны плодить файлы');
+          assert.ok(meta.files.every(f => f.downloaded === false), 'все файлы уже были скачаны');
+        });
+      });
+    }
+  },
+  {
+    id: 'issue-p1-24d',
+    name: 'share: meta.json связывает шару с локальным чатом (local_chat.id и chunk)',
+    run() {
+      const routes = shareRoutes({
+        requestText: 'см. файлы',
+        files: [shareFileRef(SHARE_IMG_ID, 'image.png', SHARE_IMG_BODY, true)],
+        downloads: {
+          [shareDownloadUrl(SHARE_IMG_ID, 'p')]: {
+            status: 200, body_base64: SHARE_IMG_BODY.toString('base64')
+          }
+        }
+      });
+      withShareStub(routes, function(base) {
+        const dir = makeWorkdir();
+        try {
+          runArchives(dir, ['export']);
+          runArchives(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          const meta = JSON.parse(fs.readFileSync(
+            path.join(dir, 'data', 'share', SHARE_ID, 'meta.json'), 'utf8'));
+          assert.ok(meta.local_chat, 'local_chat не найден');
+          const chunkFile = findChunkByChatId(readChunks(dir), ID_G).file;
+          assert.strictEqual(meta.local_chat.id, ID_G);
+          assert.strictEqual(meta.local_chat.title, 'Чат G');
+          assert.strictEqual(meta.local_chat.chunk, 'data/chanks/' + chunkFile);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      });
+    }
+  },
+
+  {
+    id: 'issue-p1-24e',
+    name: 'share: ошибки — нет share_id, HTML-челлендж вместо JSON, файл недоступен (403)',
+    run() {
+      const routes = shareRoutes({
+        contentStatus: { status: 202, headers: { 'Content-Type': 'text/html' }, body: '<html>challenge</html>' },
+        downloads: {}
+      });
+      withShareStub(routes, function(base) {
+        withShareWorkdir(function(dir) {
+          const bad = runArchivesRaw(dir, ['share', 'https://example.com/foo', '--api-base', base, '--file-base', base]);
+          assert.notStrictEqual(bad.status, 0, 'без share_id должен быть код возврата != 0');
+          assert.ok(/share_id/.test(bad.stderr), 'нет сообщения про share_id:\n' + bad.stderr);
+
+          const html = runArchivesRaw(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          assert.notStrictEqual(html.status, 0, 'HTML-челлендж должен давать код возврата != 0');
+          assert.ok(/JSON|челлендж/i.test(html.stderr), 'нет сообщения про JSON/челлендж:\n' + html.stderr);
+        });
+      });
+
+      const denied = shareRoutes({
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 403, body: 'denied' },
+          [shareDownloadUrl(SHARE_TXT_ID, 'p')]: { status: 403, body: 'denied' }
+        }
+      });
+      withShareStub(denied, function(base) {
+        withShareWorkdir(function(dir) {
+          const res = runArchivesRaw(dir, ['share', SHARE_URL, '--api-base', base, '--file-base', base]);
+          assert.notStrictEqual(res.status, 0, 'недоступный файл должен давать код возврата != 0');
+          const meta = JSON.parse(fs.readFileSync(
+            path.join(dir, 'data', 'share', SHARE_ID, 'meta.json'), 'utf8'));
+          assert.strictEqual(meta.failed, 1);
+          assert.ok(/403/.test(meta.files[0].error || ''), 'в meta.json нет ошибки 403:\n' + JSON.stringify(meta));
+        });
+      });
+    }
+  },
+  {
+    id: 'issue-p1-24f',
+    name: 'share: --out задаёт каталог для share.json, файлов и meta.json',
+    run() {
+      const routes = shareRoutes({
+        downloads: {
+          [shareDownloadUrl(SHARE_TXT_ID, 'r')]: { status: 200, body: SHARE_TXT_BODY }
+        }
+      });
+      withShareStub(routes, function(base) {
+        withShareWorkdir(function(dir) {
+          runArchives(dir, ['share', SHARE_URL, '--out', 'out/share', '--api-base', base, '--file-base', base]);
+          const shareDir = path.join(dir, 'out', 'share', SHARE_ID);
+          assert.ok(fs.existsSync(path.join(shareDir, 'meta.json')), 'нет meta.json в --out');
+          assert.strictEqual(fs.readFileSync(path.join(shareDir, '#!binbash.txt'), 'utf8'), SHARE_TXT_BODY);
+          assert.ok(!fs.existsSync(path.join(dir, 'data', 'share')), 'data/share не должен создаваться');
+        });
+      });
+    }
   }
+
 ];
 
 

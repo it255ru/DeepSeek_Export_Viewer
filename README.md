@@ -20,7 +20,8 @@
 
 - `archives.py` — метаданные архивов (`scan`), отчёт по дублям (`duplicates`), экспорт чатов
   в чанки для вьюера (`export`; повторный запуск инкрементальный — добавляет только новые чаты
-  из нового архива);
+  из нового архива), скачивание публичных share-ссылок (`share` — вложения, которых нет в
+  выгрузке, включая не-картинки);
 - `data.html` — локальный вьюер: список диалогов с поиском и группировкой по датам,
   рендеринг Markdown, подсветка кода (Prism), ASCII-диаграммы, размышления (`THINK`),
   источники веб-поиска, кликабельные изображения-вложения, короткие кликабельные ссылки,
@@ -159,6 +160,9 @@ python3 archives.py duplicates  # -> data/meta/duplicates.md
 python3 archives.py export      # -> data/chanks/data_###.js + data/chanks/index.json
 python3 archives.py export --rebuild   # полная пересборка чанков и индекса
 
+# публичная share-ссылка на чат: share.json + вложения + meta.json
+python3 archives.py share https://chat.deepseek.com/share/<share_id>
+
 # явные пути и размер чанка
 python3 archives.py scan --data-dir data --out data/meta
 python3 archives.py export --chunk-size 1 --out data/chanks
@@ -181,7 +185,36 @@ python3 archives.py export --chunk-size 1 --out data/chanks
   (`schema`, `export_version` — сейчас `4`, `chunk_size`, `chats`: `id` → `file`,
   `content_hash`, `updated_at`, `message_count`);
 - `data/chanks/files/<chat_id>/<file_name>` — копии изображений-вложений чата (для показа
-  во вьюере; ссылки в чанках относительны каталогу проекта).
+  во вьюере; ссылки в чанках относительны каталогу проекта);
+- `data/share/<share_id>/` (команда `share`) — из публичной share-ссылки: `share.json`
+  (ответ `GET /api/v0/share/content?share_id=…`), вложения чата (в том числе не-картинки:
+  `.html`, `.pdf`, `.log`, `.json`…) и `meta.json` (`share_id`, `title`, `local_chat` —
+  локальный чат и его чанк, `files`: `file_id`, `file_size`, `saved_size`, `sha256`, `ty`).
+
+### Публичная share-ссылка: восстановление файлов (`share`)
+
+В выгрузке DeepSeek содержимого не-картинок нет (только метаданные), но если у чата есть
+публичная ссылка `https://chat.deepseek.com/share/<share_id>`, вложения можно скачать:
+страница шары закрыта WAF-челленджем, однако SPA-API отдаёт JSON с подписанными путями
+файлов (`signed_path`), а сами файлы лежат на `files.deepseeksvc.com`
+(`…/api<sign_path>&ty=r` — текст, `ty=p` — изображения).
+
+```bash
+python3 archives.py share https://chat.deepseek.com/share/n5miu2o9odigcqc9v6
+# share n5miu2o9odigcqc9v6: чат «Shared Conversation», сообщений 2
+#   + #!binbash.txt (18,7 КБ, ty=r) -> data/share/n5miu2o9odigcqc9v6/#!binbash.txt
+# Файлов: 1 (ошибок: 0) -> data/share/n5miu2o9odigcqc9v6
+#   локальный чат: ca816af0-… — Скрипт установки Nextcloud (data/chanks/data_089.js)
+```
+
+- имена файлов обезвреживаются (без `../`), дубли получают суффикс `.2`, `.3`…;
+- повторный запуск идемпотентен (уже скачанные файлы с тем же размером не перекачиваются);
+- ошибка отдельного файла не прерывает остальные: в `meta.json` у записи появляется `error`,
+  команда возвращает код 1;
+- `--out` (по умолчанию `data/share`), `--api-base`, `--file-base`, `--timeout` — для
+  отладки/тестов (тесты используют локальную HTTP-заглушку `tests/share-stub.js`);
+- `local_chat` ищется по чанкам `data/chanks/data_*.js` (текст первого `REQUEST` шары,
+  затем имена не-картинок); если чанков нет — `null`.
 
 Ключ идентичности чата — `id` (uuid); актуальная версия — max(`updated_at`), затем
 max(`message_count`). `content_hash` считается по нормализованным `messages` (без эфемерных
@@ -207,11 +240,11 @@ python3 convert.py --chunk-size 1     # data/conversations.json -> data/data.js 
 ## Структура проекта
 
 ```
-archives.py   # архивы data/*.zip: scan (метаданные), duplicates (отчёт), export (чанки для вьюера)
+archives.py   # архивы data/*.zip: scan, duplicates, export (чанки) + share (публичные ссылки)
 convert.py    # старый формат: conversations.json -> data_###.js
 data.html     # вьюер: разметка + стили + вся логика (открывается локально, без сервера)
 data/         # архивы выгрузки и результаты (в git не попадает, только data/.gitkeep)
-tests/        # Node-тесты без зависимостей: node tests/run-tests.js
+tests/        # Node-тесты без зависимостей: node tests/run-tests.js (+ share-stub.js)
 issues/       # реестр задач: issue-*.md + README.md (индекс, закрытые/открытые)
 docs/adr/     # архитектурные решения (ADR-0001 — формат архивов, метаданные, дубли)
 AGENTS.md     # правила работы над проектом (стиль, тесты, процесс issue)
@@ -228,8 +261,9 @@ node tests/run-tests.js issue-p1-  # фильтр по id
 ```
 
 Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
-фикстуры-архивы собираются во временных каталогах. Сейчас: **75 passed, 0 failed**
-(15 guard-тестов + 60 приёмочных по issue); все 23 issue закрыты — см. `issues/README.md`.
+фикстуры-архивы собираются во временных каталогах, `archives.py share` проверяется на локальной
+HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **81 passed, 0 failed**
+(15 guard-тестов + 66 приёмочных по issue); все 24 issue закрыты — см. `issues/README.md`.
 
 ## Ограничения
 
@@ -241,6 +275,8 @@ node tests/run-tests.js issue-p1-  # фильтр по id
   (`CIS Downloads.html`, `debug.log`, `doc.pdf` и т.п.) в выгрузке DeepSeek отсутствуют —
   у них только метаданные (`file_name`, `file_size`, `token_usage`, `export_path: null`),
   поэтому в чанке выводится `_Вложения:_ имя (размер) — файл не входит в выгрузку`;
+  содержимое таких файлов можно получить по публичной share-ссылке на чат —
+  `python3 archives.py share <ссылка>` (см. раздел про `share` выше);
 - ссылки на картинки в чанках относительны каталогу проекта (`data/chanks/files/...`),
   поэтому изображения видны, когда `data.html` открыт из каталога проекта; при `--out`
   вне проекта картинки не загрузятся (в тексте останутся ссылки);

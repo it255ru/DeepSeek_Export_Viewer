@@ -41,6 +41,7 @@ python3 archives.py duplicates  # -> data/meta/duplicates.md
 python3 archives.py export      # -> data/chanks/data_###.js + index.json (+ files/ с картинками)
 python3 archives.py export --rebuild   # полная пересборка чанков, индекса и files/
 python3 archives.py export --chunk-size 1 --out data/chanks   # явные параметры
+python3 archives.py share https://chat.deepseek.com/share/<id>  # -> data/share/<id>/
 ```
 
 Что пишется:
@@ -58,7 +59,8 @@ python3 archives.py export --chunk-size 1 --out data/chanks   # явные па�
 - `data/chanks/data_###.js` — чанки для вьюера: один чат на чанк (по умолчанию), новые сначала;
 - `data/chanks/index.json` — индекс: `schema`, `export_version` (сейчас `4`), `chunk_size`,
   `chats` (`id` → `file`, `content_hash`, `updated_at`, `message_count`);
-- `data/chanks/files/<chat_id>/<file_name>` — копии изображений-вложений чата.
+- `data/chanks/files/<chat_id>/<file_name>` — копии изображений-вложений чата;
+- `data/share/<share_id>/` (`share`) — `share.json`, вложения из шары, `meta.json`.
 
 Правила экспорта:
 
@@ -76,6 +78,47 @@ python3 archives.py export --chunk-size 1 --out data/chanks   # явные па�
   - изображения — `![имя](data/chanks/files/<chat_id>/имя)`;
   - не-картинки — строкой «_Вложения:_ имя (30,4 КБ) — файл не входит в выгрузку» (их
     содержимое в выгрузку DeepSeek не входит — только метаданные).
+
+## Публичные share-ссылки (`archives.py share`)
+
+Если у чата есть публичная ссылка `https://chat.deepseek.com/share/<share_id>`, её вложения
+(включая не-картинки, которых нет в выгрузке) можно скачать:
+
+```shell
+python3 archives.py share https://chat.deepseek.com/share/n5miu2o9odigcqc9v6
+python3 archives.py share <id|url> --out data/share --timeout 90   # явные параметры
+```
+
+Как это работает:
+
+1. `GET {api-base}/api/v0/share/content?share_id=<id>` (по умолчанию
+   `https://chat.deepseek.com`) — JSON с `data.biz_data.messages`; ответ сохраняется как
+   `share.json`. HTML вместо JSON (WAF-челлендж, 202/403) → ошибка, код возврата 1.
+2. У файлов в `messages[].fragments[]` (`type: FILE`) есть `signed_path`
+   (`/file?file_id=…&state=…`); файл скачивается с `{file-base}/api<signed_path>&ty=r`
+   (текст) или `&ty=p` (изображения), по умолчанию `https://files.deepseeksvc.com`; при
+   не-200 пробуется второй вариант `ty`.
+3. `data/share/<share_id>/`: файлы (имена обезврежены, дубли — `.2`, `.3`…; уже скачанные
+   файлы того же размера не перекачиваются) + `share.json` + `meta.json`:
+
+```json
+{
+  "schema": 1, "generated_at": "…", "share_url": "…", "share_id": "…",
+  "title": "Shared Conversation", "model_type": "default", "messages": 2,
+  "local_chat": {"id": "ca816af0-…", "title": "Скрипт установки Nextcloud",
+                 "chunk": "data/chanks/data_089.js"},
+  "files": [{"file_name": "#!binbash.txt", "file_id": "7f032408-…", "is_image": false,
+             "file_size": 19169, "saved_size": 19169, "sha256": "eae5dd7f…",
+             "token_usage": 5538, "ty": "r", "downloaded": true, "message_index": 0}],
+  "failed": 0
+}
+```
+
+`local_chat` — привязка к локальному чату по чанкам `data/chanks/data_*.js` (текст первого
+`REQUEST` шары, затем имена не-картинок); если чанков нет — `null`. Ошибка отдельного файла
+пишется в `meta.json` как `error`, остальные файлы скачиваются, код возврата 1.
+`data/share/` покрыт `.gitignore` (`data/*`) — в git ничего не попадает.
+
 
 ## `convert.py` (старый формат `conversations.json`)
 
