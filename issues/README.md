@@ -59,7 +59,7 @@
 | 27 | [issue-p1-27-attach-local-files.md](issue-p1-27-attach-local-files.md) | [#27](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/27) | `attach --file/--files-dir`: локальные файлы по реестру + фикс `attachments_hash` | `issue-p1-27a` … `issue-p1-27d` | 26.12.2026, `29328bd` |
 | 28 | [issue-p1-28-legacy-cleanup.md](issue-p1-28-legacy-cleanup.md) | [#28](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/28) | Чистка легаси: мёртвый CSS/JS, `chat_id`, `localStorage`, `DirSource`, `<title>`, роль `assistant` | `issue-p1-28a` … `issue-p1-28g`, `guard-dirsource-unpacked` | 26.12.2026, `e7d9ae7` |
 | 29 | [issue-p1-29-message-rail.md](issue-p1-29-message-rail.md) | [#29](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/29) | Перемотка по сообщениям (rail как в веб-чате DeepSeek): тики, панель превью, клик-скролл | `issue-p1-29a` … `issue-p1-29e` | 26.12.2026, `6c2f584` |
-| 30 | [issue-p1-30-rail-hover.md](issue-p1-30-rail-hover.md) | [#30](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/30) | Перемотка: панель по наведению (не пропадает при переходе курсора), без нативного тултипа, лента в экран | `issue-p1-30a` … `issue-p1-30c` | 26.12.2026, `HASH30` |
+| 30 | [issue-p1-30-rail-hover.md](issue-p1-30-rail-hover.md) | [#30](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/30) | Перемотка: панель по наведению (не пропадает при переходе курсора), без нативного тултипа, лента в экран | `issue-p1-30a` … `issue-p1-30c` | 26.12.2026, `2e3b190` |
 
 ## Статус на 26.12.2026
 
