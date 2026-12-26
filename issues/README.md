@@ -55,8 +55,8 @@
 | 23 | [issue-p1-23-attachments-meta.md](issue-p1-23-attachments-meta.md) | [#23](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/23) | Строка `_Вложения:_`: размер файла и пометка «файл не входит в выгрузку» | `issue-p1-23a` … `issue-p1-23d` | 25.12.2026, `48a7071` |
 | 24 | [issue-p1-24-share-download.md](issue-p1-24-share-download.md) | [#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/24) | `archives.py share`: скачивание публичной share-ссылки DeepSeek и её вложений (включая не-картинки) | `issue-p1-24a` … `issue-p1-24f` | 26.12.2026, `8cbe0c9` |
 | 25 | [issue-p1-25-attach-files.md](issue-p1-25-attach-files.md) | [#25](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/25) | `attach`: прикрепление скачанных файлов к чату (`attachments.json`), ссылки в `export`, блок в вьюере | `issue-p1-25a` … `issue-p1-25f` | 26.12.2026, `ddf6de0` |
-| 26 | [issue-p1-26-attachments-report.md](issue-p1-26-attachments-report.md) | [#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26) | Реестр ожидаемых файлов и отчёт «чаты с вложенными файлами» (`attachments.jsonl`/`.md`) | `issue-p1-26a` … `issue-p1-26c` | 26.12.2026, `HASH26` |
-| 27 | [issue-p1-27-attach-local-files.md](issue-p1-27-attach-local-files.md) | [#27](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/27) | `attach --file/--files-dir`: локальные файлы по реестру + фикс `attachments_hash` | `issue-p1-27a` … `issue-p1-27d` | 26.12.2026, `HASH26` |
+| 26 | [issue-p1-26-attachments-report.md](issue-p1-26-attachments-report.md) | [#26](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/26) | Реестр ожидаемых файлов и отчёт «чаты с вложенными файлами» (`attachments.jsonl`/`.md`) | `issue-p1-26a` … `issue-p1-26c` | 26.12.2026, `29328bd` |
+| 27 | [issue-p1-27-attach-local-files.md](issue-p1-27-attach-local-files.md) | [#27](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/27) | `attach --file/--files-dir`: локальные файлы по реестру + фикс `attachments_hash` | `issue-p1-27a` … `issue-p1-27d` | 26.12.2026, `29328bd` |
 
 ## Статус на 26.12.2026
 

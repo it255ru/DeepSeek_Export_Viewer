@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#27](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/27) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `29328bd` |
 | Важность | **P1** — работа с файлами, скачанными вручную (не через `share`) |
 | Компонент | `archives.py`: `attach` (`--file`, `--files-dir`, `--chat`, `--title`, `--name`, `--message-index`), `attachments_hash`; тесты `tests/archives.test.js` |
 | Тесты | `issue-p1-27a` … `issue-p1-27d` |
