@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#29](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/29) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `6c2f584` |
 | Важность | **P1** — навигация по длинным диалогам |
 | Компонент | `data.html` (разметка, CSS, JS), `tests/load-app.js` (`EXPORTS`), `tests/ui.test.js` |
 | Тесты | `issue-p1-29a` … `issue-p1-29e` |
