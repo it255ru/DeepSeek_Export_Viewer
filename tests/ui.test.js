@@ -447,6 +447,76 @@ module.exports = [
       assert.ok(!rail.classList.contains('show'), 'лента не должна показываться без сообщений');
       assert.strictEqual(rail.querySelectorAll('.rail-tick').length, 0);
     }
+  },
+
+  // ---- P1-30: перемотка — панель по наведению, без нативного тултипа, лента в экран ----
+  {
+    id: 'issue-p1-30a',
+    name: 'панель перемотки открывается по наведению и не закрывается сразу при уходе курсора',
+    run() {
+      const { api, dom } = load();
+      api.setupMessageRail();
+      const conv = {
+        id: 'c4',
+        mapping: {
+          root: { children: ['1'] },
+          '1': {
+            message: { inserted_at: '2026-12-25T10:00:00', fragments: [{ type: 'REQUEST', content: 'раз' }] },
+            children: ['2']
+          },
+          '2': {
+            message: { inserted_at: '2026-12-25T10:00:05', fragments: [{ type: 'RESPONSE', content: 'два' }] },
+            children: []
+          }
+        }
+      };
+      api.renderMessageRail([conv]);
+      const rail = dom.byId('message-rail');
+      assert.ok(!rail.classList.contains('open'), 'до наведения панель должна быть скрыта');
+
+      rail.dispatch('mouseenter');
+      assert.ok(rail.classList.contains('open'), 'mouseenter на ленте должен открыть панель');
+
+      rail.dispatch('mouseleave');
+      assert.ok(rail.classList.contains('open'),
+        'после mouseleave панель должна оставаться открытой (закрытие по таймеру)');
+
+      const panel = rail.querySelector('.rail-panel');
+      assert.ok(panel, 'нет .rail-panel');
+      panel.dispatch('mouseenter');
+      assert.ok(rail.classList.contains('open'), 'mouseenter на панели должен продлевать показ');
+
+      api.hideRailPanel();
+      assert.ok(!rail.classList.contains('open'), 'hideRailPanel должен закрыть панель');
+    }
+  },
+  {
+    id: 'issue-p1-30b',
+    name: 'у тиков перемотки нет нативного тултипа (title)',
+    run() {
+      const { api, dom } = load();
+      api.renderMessageRail([makeConversation()]);
+      const rail = dom.byId('message-rail');
+      const ticks = rail.querySelectorAll('.rail-tick');
+      assert.strictEqual(ticks.length, 1);
+      assert.strictEqual(ticks[0].getAttribute('title'), null,
+        'у тика остался title — нативный тултип перекрывает панель');
+    }
+  },
+  {
+    id: 'issue-p1-30c',
+    name: 'CSS перемотки: показ панели по классу open, тики с ::before и flex, лента с max-height',
+    run() {
+      const { html } = loadApp();
+      const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+      assert.ok(style.indexOf('.message-rail.open .rail-panel') !== -1,
+        'нет правила .message-rail.open .rail-panel');
+      assert.ok(style.indexOf('.message-rail:hover .rail-panel') === -1,
+        'осталось :hover-правило для панели');
+      assert.ok(/\.rail-tick::before\s*\{/.test(style), 'нет .rail-tick::before (видимая линия)');
+      assert.ok(/\.rail-tick\s*\{[^}]*flex\s*:/.test(style), 'у .rail-tick нет flex-распределения');
+      assert.ok(/\.message-rail\s*\{[^}]*max-height\s*:/.test(style), 'у .message-rail нет max-height');
+    }
   }
 
 ];

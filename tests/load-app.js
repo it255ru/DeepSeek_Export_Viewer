@@ -45,6 +45,10 @@ const EXPORTS = [
   'renderMessageRail',
   'setRailActive',
   'scrollToMessage',
+  'openRailPanel',
+  'hideRailPanel',
+  'scheduleRailPanelClose',
+  'setupMessageRail',
   'shortenTitle'
 ];
 

@@ -609,7 +609,7 @@
       .scroll-top.show {
         display: flex;
       }
-      /* Перемотка по сообщениям (rail, issue-p1-29) */
+      /* Перемотка по сообщениям (rail, issue-p1-29/30) */
       .message-rail {
         position: absolute;
         right: 10px;
@@ -618,30 +618,48 @@
         display: none;
         flex-direction: column;
         align-items: flex-end;
-        gap: 6px;
+        justify-content: center;
+        height: 60vh;
+        max-height: 560px;
         z-index: 900;
       }
       .message-rail.show {
         display: flex;
       }
+      /* Тик: кнопка-зона во всю высоту слота, видимая линия — ::before */
       .rail-tick {
-        width: 14px;
-        height: 3px;
+        position: relative;
+        flex: 1 1 0;
+        width: 22px;
+        min-height: 0;
+        max-height: 14px;
         padding: 0;
         border: none;
+        background: transparent;
+        cursor: pointer;
+      }
+      .rail-tick::before {
+        content: "";
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 14px;
+        height: 3px;
+        max-height: 100%;
         border-radius: 2px;
         background-color: #c7cdd6;
-        cursor: pointer;
         transition: width 0.15s, background-color 0.15s;
       }
-      .rail-tick:hover,
-      .rail-tick.active {
+      .rail-tick:hover::before,
+      .rail-tick.active::before {
         width: 22px;
         background-color: #2563eb;
       }
       .rail-panel {
         position: absolute;
-        right: 32px;
+        right: 100%;
+        margin-right: 8px;
         top: 50%;
         transform: translateY(-50%);
         display: none;
@@ -650,12 +668,12 @@
         max-height: 60vh;
         overflow-y: auto;
         padding: 6px;
-        background-color: var(--surface-color);
+        background-color: #f3f4f6;
         border: 1px solid var(--border-color);
         border-radius: 8px;
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
       }
-      .message-rail:hover .rail-panel {
+      .message-rail.open .rail-panel {
         display: flex;
       }
       .rail-panel-item {
@@ -673,7 +691,7 @@
       }
       .rail-panel-item:hover,
       .rail-panel-item.active {
-        background-color: #eff6ff;
+        background-color: #e0e7ff;
         color: #2563eb;
       }
       .rail-panel-text {
@@ -2314,6 +2332,37 @@
       // ---- Перемотка по сообщениям (rail, issue-p1-29) ----
       var railMessages = [];
       var railActiveIndex = -1;
+      var railPanelHideTimer = null;
+
+      function openRailPanel() {
+          var rail = document.getElementById('message-rail');
+          if (!rail) return;
+          if (railPanelHideTimer) {
+              clearTimeout(railPanelHideTimer);
+              railPanelHideTimer = null;
+          }
+          rail.classList.add('open');
+      }
+
+      function hideRailPanel() {
+          var rail = document.getElementById('message-rail');
+          if (railPanelHideTimer) {
+              clearTimeout(railPanelHideTimer);
+              railPanelHideTimer = null;
+          }
+          if (rail) rail.classList.remove('open');
+      }
+
+      // Закрытие с задержкой: курсор успевает перейти с тика на панель через зазор
+      function scheduleRailPanelClose() {
+          var rail = document.getElementById('message-rail');
+          if (!rail) return;
+          if (railPanelHideTimer) clearTimeout(railPanelHideTimer);
+          railPanelHideTimer = setTimeout(function() {
+              railPanelHideTimer = null;
+              rail.classList.remove('open');
+          }, 250);
+      }
 
       // Превью сообщения для панели ленты: без кода и markdown-символов, до 60 символов
       function messagePreviewText(text) {
@@ -2380,6 +2429,7 @@
           railMessages = buildRailItems(conversations);
           railActiveIndex = -1;
           if (!rail) return railMessages;
+          hideRailPanel();
           rail.innerHTML = '';
           if (!railMessages.length) {
               rail.classList.remove('show');
@@ -2392,7 +2442,6 @@
               tick.className = 'rail-tick';
               tick.setAttribute('type', 'button');
               tick.setAttribute('data-rail-index', String(i));
-              tick.setAttribute('title', railMessages[i].preview);
               rail.appendChild(tick);
 
               var row = document.createElement('div');
@@ -2404,6 +2453,8 @@
               row.appendChild(label);
               panel.appendChild(row);
           }
+          panel.addEventListener('mouseenter', openRailPanel);
+          panel.addEventListener('mouseleave', scheduleRailPanelClose);
           rail.appendChild(panel);
           rail.classList.add('show');
           setRailActive(0);
@@ -2443,6 +2494,8 @@
       function setupMessageRail() {
           var rail = document.getElementById('message-rail');
           if (rail) {
+              rail.addEventListener('mouseenter', openRailPanel);
+              rail.addEventListener('mouseleave', scheduleRailPanelClose);
               rail.addEventListener('click', function(e) {
                   var node = e && e.target ? e.target : null;
                   while (node && node !== rail) {

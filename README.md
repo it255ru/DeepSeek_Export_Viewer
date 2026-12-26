@@ -342,8 +342,8 @@ node tests/run-tests.js issue-p1-  # фильтр по id
 
 Тесты не требуют зависимостей (Node 18+, Python 3 для тестов `archives.py`/`convert.py`):
 фикстуры-архивы собираются во временных каталогах, `archives.py share` проверяется на локальной
-HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **107 passed, 0 failed**
-(16 guard-тестов + 91 приёмочная); все 29 issue закрыты — см. `issues/README.md`.
+HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейчас: **110 passed, 0 failed**
+(16 guard-тестов + 94 приёмочных); все 30 issue закрыты — см. `issues/README.md`.
 
 ## Ограничения
 

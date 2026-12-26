@@ -49,6 +49,23 @@
   `attach --file '<локальная копия>' --name '#!binbash.txt' --title Nextcloud` → запись
   заменена без дублей (`скопировано: 0`), `export` — `без изменений: 290`.
 
+### Перемотка: наведение и панель (P1-30)
+
+- `data.html`: панель превью открывается по наведению через JS-класс `open` (а не CSS `:hover`):
+  `openRailPanel()`, `hideRailPanel()`, `scheduleRailPanelClose()` (закрытие через 250 мс —
+  курсор успевает перейти с тика на панель); слушатели `mouseenter`/`mouseleave` на ленте и
+  панели; при перерисовке панель закрывается.
+- Панель вплотную к тикам (`right: 100%; margin-right: 8px`) и с серым фоном `#f3f4f6`.
+- У тиков убран атрибут `title` (нативный тултип перекрывал панель); зона попадания — весь
+  слот тика (`flex: 1 1 0; max-height: 14px`), видимая линия — `::before` (3px).
+- Лента ограничена по высоте (`height: 60vh; max-height: 560px`, `justify-content: center`):
+  для чата из 388 сообщений тики сжимаются и вписываются в экран.
+- Тесты: `issue-p1-30a` (mouseenter/mouseleave/таймер/hideRailPanel), `issue-p1-30b` (нет
+  `title` у тиков), `issue-p1-30c` (CSS: `.message-rail.open .rail-panel`, `::before`, `flex`,
+  `max-height`); `EXPORTS` в `tests/load-app.js` (`openRailPanel`, `hideRailPanel`,
+  `scheduleRailPanelClose`, `setupMessageRail`).
+- Документация: `docs.md` (интерфейс), `docs/CONTRIBUTING.md` (функции вьюера).
+
 ### Перемотка по сообщениям (P1-29)
 
 - `data.html`: вертикальная лента-«перемотка» справа от диалога (как в веб-чате DeepSeek):
@@ -97,7 +114,7 @@
   `issue-p1-25f` (attach, ссылки в export, блок в вьюере).
 - `tests/archives.test.js` → `issue-p1-26a` … `issue-p1-26c` (реестр/отчёт),
   `issue-p1-27a` … `issue-p1-27d` (локальные файлы по реестру, ошибки, смешанные записи).
-- Итог: `node tests/run-tests.js` → **107 passed, 0 failed** (16 guard + 91 приёмочная).
+- Итог: `node tests/run-tests.js` → **110 passed, 0 failed** (16 guard + 94 приёмочных).
 
 ### Документация
 

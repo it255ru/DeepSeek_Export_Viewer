@@ -51,7 +51,7 @@ data/*.zip (выгрузка DeepSeek-V4.1-Flash-1214, export_format_version: 3)
 # требования: python3 (3.8+, проверено 3.10), node (18+, проверено v20.20.2), браузер
 cd DeepSeek_Export_Viewer-main
 
-node tests/run-tests.js            # все тесты: сейчас 107 passed, 0 failed
+node tests/run-tests.js            # все тесты: сейчас 110 passed, 0 failed
 node tests/run-tests.js guard-     # только регрессионные (их ломать нельзя)
 node tests/run-tests.js issue-p1-  # фильтр по подстроке id
 python3 -m py_compile archives.py convert.py
@@ -229,7 +229,7 @@ var jsonData = [
 рендер (`getConversationMessages`, `attachmentsHtml`, `renderConversation`, `renderChunk`,
 `safeHighlight`) → перемотка по сообщениям (`messagePreviewText`, `buildRailItems`,
 `renderMessageRail`, `setRailActive`, `scrollToMessage`, `updateRailActive`,
-`setupMessageRail`) → экспорт (`chunkToMarkdown`, `downloadCurrentChunk`,
+`openRailPanel`/`hideRailPanel`/`scheduleRailPanelClose`, `setupMessageRail`) → экспорт (`chunkToMarkdown`, `downloadCurrentChunk`,
 `downloadAllChunksZip`) → `setupControls`, `init`, `window.onload = init`.
 
 Правила:
@@ -418,7 +418,7 @@ var jsonData = [
   картинки.
 - `docs.md` — форматы и поведение по шагам (команда → файлы → что в них).
 - `README.md` — пользовательские сценарии и ограничения.
-- `issues/` — 29 закрытых задач с реальными примерами входа/выхода: лучший источник
+- `issues/` — 30 закрытых задач с реальными примерами входа/выхода: лучший источник
   «как это должно работать» (особенно P1-20…P1-27 — вложения, share, attach, реестр).
 - `CHANGELOG.md` — хронология решений.
 
