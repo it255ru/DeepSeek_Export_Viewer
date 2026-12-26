@@ -2,22 +2,26 @@
 
 ## Что это за проект
 
-Локальный просмотрщик экспорта диалогов из DeepSeek V3 (формат ChatGPT-экспорта: `title`,
-`inserted_at`, `mapping`). Без сервера, без сборки, без npm/pip-зависимостей.
+Просмотрщик выгрузки диалогов DeepSeek (**DeepSeek-V4.1-Flash-1214**,
+`export_format_version: 3`); дополнительно поддерживается старый формат ChatGPT-экспорта
+(`conversations.json` со `mapping`) через `convert.py`. Без сервера, без сборки, без
+npm/pip-зависимостей.
 
 ```
+archives.py           # data/*.zip -> data/meta/, data/chanks/, data/share/ (scan, duplicates, attachments, export, share, attach)
 convert.py            # conversations.json -> data_###.js (чанки) + data.js
-archives.py           # data/*.zip -> data/meta/, data/chanks/ (export), data/share/ (share)
 data.html             # весь фронтенд: CSS + инлайн-скрипт + разметка
 data/                 # архивы выгрузки DeepSeek (содержимое НЕ коммитится, в git только .gitkeep)
+docs/CONTRIBUTING.md  # как сопровождать проект (для разработчиков и агентов)
 docs/adr/             # архитектурные решения (ADR): NNNN-<тема>.md
-issues/               # открытые дефекты: issue-<p0|p1>-<NN>-<slug>.md + README.md (индекс)
+issues/               # реестр задач: issue-<p0|p1>-<NN>-<slug>.md + README.md (индекс)
 tests/                # Node-тесты без зависимостей: node tests/run-tests.js
 images/, README.md, docs.md, CHANGELOG.md, LICENSE
 ```
 
-Поток данных: `conversations.json` → `convert.py --chunk-size 1` → `chanks/data_###.js`
-(`var jsonData = [...];`) → `data.html` (кнопки «📂 Открыть» / «🧩 Файлы», чтение через `FileReader`).
+Поток данных: `data/*.zip` → `archives.py export` → `data/chanks/data_###.js`
+(`var jsonData = [...];`) → `data.html` (кнопки «📂 Открыть» / «🧩 Файлы», чтение через
+`FileReader`). Подробная карта, контракты и рецепты правок — в `docs/CONTRIBUTING.md`.
 
 ## Запуск и проверка
 
@@ -140,7 +144,7 @@ CI: `.github/workflows/tests.yml` (GitHub Actions, Node 20, `push`/`pull_request
    в `tests/` как регрессионные. Файлы issue не удалять.
 4. Один issue = одна логическая правка. Не смешивать P0 и рефакторинг в одной правке.
 5. Issues зеркалируются в GitHub: `it255ru/DeepSeek_Export_Viewer`, метки `P0`/`P1`
-   (сейчас заведены #1–#23, все закрыты).
+   (сейчас заведены #1–#27, все закрыты).
    Заголовок там — `<P0-01>: <текст из H1>`, тело — файл без первой строки-H1.
    Локальные `issues/*.md` — источник правды по формулировкам и критериям приёмки;
    при закрытии закрывать и GitHub-issue (и наоборот).

@@ -72,6 +72,13 @@
   интерфейсе.
 - `AGENTS.md`: команды `share`/`attach`/`attachments`, назначение `archives.py`;
   `CHANGELOG.md`, `issues/README.md`.
+- `docs/CONTRIBUTING.md` — руководство для сопровождающих (разработчиков и агентов):
+  карта репозитория и кода, контракты форматов (чанк, `index.json`, `attachments.json`,
+  реестр `meta/attachments.jsonl`, `share/meta.json`), таблица «меняешь X → обнови Y»,
+  рецепты правок (`archives.py`, `data.html`), описание тестового стенда, процесс issue,
+  правила приватности (`data/`), CI, грабли, глоссарий, чек-лист перед коммитом.
+  Ссылки на него добавлены в `README.md`, `docs.md`, `AGENTS.md`; в `AGENTS.md` также
+  актуализировано описание проекта (V4.1-Flash-1214, `export_format_version: 3`, #1–#27).
 
 
 

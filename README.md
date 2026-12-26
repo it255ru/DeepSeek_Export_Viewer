@@ -363,6 +363,7 @@ HTTP-заглушке `tests/share-stub.js` (сеть не нужна). Сейч
 ## Документация
 
 - `docs.md` — описание интерфейса, форматов данных и экспорта;
+- `docs/CONTRIBUTING.md` — как сопровождать проект: карта кода, контракты, тесты, процесс issue;
 - `docs/adr/0001-data-archives-metadata-and-duplicates.md` — ADR по архивам DeepSeek
   (`export_format_version: 3`), метаданным, `content_hash` и правилам дублей;
 - `issues/README.md` — реестр задач (открытые/закрытые, ссылки на GitHub);
