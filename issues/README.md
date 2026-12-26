@@ -53,7 +53,7 @@
 | 21 | [issue-p1-21-think-export.md](issue-p1-21-think-export.md) | [#21](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/21) | Экспорт `THINK` (размышления) и сообщений ассистента без `RESPONSE` | `issue-p1-21a` … `issue-p1-21e` | 25.12.2026, `f8ab1ec` |
 | 22 | [issue-p1-22-sources-export.md](issue-p1-22-sources-export.md) | [#22](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/22) | Экспорт источников веб-поиска (`TOOL_SEARCH`/`TOOL_OPEN`/`READ_LINK`/`TOOL_IMAGE_SEARCH`) в чанки | `issue-p1-22a` … `issue-p1-22c` | 25.12.2026, `2ed0398` |
 | 23 | [issue-p1-23-attachments-meta.md](issue-p1-23-attachments-meta.md) | [#23](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/23) | Строка `_Вложения:_`: размер файла и пометка «файл не входит в выгрузку» | `issue-p1-23a` … `issue-p1-23d` | 25.12.2026, `48a7071` |
-| 24 | [issue-p1-24-share-download.md](issue-p1-24-share-download.md) | [#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/24) | `archives.py share`: скачивание публичной share-ссылки DeepSeek и её вложений (включая не-картинки) | `issue-p1-24a` … `issue-p1-24f` | 26.12.2026, `HASH24` |
+| 24 | [issue-p1-24-share-download.md](issue-p1-24-share-download.md) | [#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/24) | `archives.py share`: скачивание публичной share-ссылки DeepSeek и её вложений (включая не-картинки) | `issue-p1-24a` … `issue-p1-24f` | 26.12.2026, `8cbe0c9` |
 
 ## Статус на 26.12.2026
 

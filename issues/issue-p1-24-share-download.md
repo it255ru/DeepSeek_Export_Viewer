@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | GitHub | [#24](https://github.com/it255ru/DeepSeek_Export_Viewer/issues/24) |
-| Статус | ✅ Закрыт 26.12.2026 |
+| Статус | ✅ Закрыт 26.12.2026, коммит `8cbe0c9` |
 | Важность | **P1** — новые возможности (восстановление файлов, которых нет в выгрузке) |
 | Компонент | `archives.py`: новая подкоманда `share`; тесты `tests/archives.test.js` + `tests/share-stub.js` |
 | Тесты | `tests/archives.test.js` → `issue-p1-24a` … `issue-p1-24f` (сначала красные) |
