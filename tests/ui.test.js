@@ -568,6 +568,88 @@ module.exports = [
       assert.ok(/gap\s*:/.test(panel[1]), 'нет gap между пунктами панели');
       assert.ok(/overflow-y\s*:\s*auto/.test(panel[1]), 'нет прокрутки (overflow-y: auto) панели');
     }
+  },
+
+  // ---- P1-32: лента перемотки — окно из ~9 тиков вокруг активного сообщения ----
+  {
+    id: 'issue-p1-32a',
+    name: 'на длинном чате лента показывает 9 тиков (окно), панель — все сообщения',
+    run() {
+      const { api, dom } = load();
+      const count = 30;
+      const mapping = { root: { children: ['0'] } };
+      for (let i = 0; i < count; i++) {
+        mapping[String(i)] = {
+          message: {
+            inserted_at: '2026-12-25T10:00:00',
+            fragments: [{ type: i % 2 === 0 ? 'REQUEST' : 'RESPONSE', content: 'Сообщение ' + (i + 1) }]
+          },
+          children: i + 1 < count ? [String(i + 1)] : []
+        };
+      }
+      const conv = { id: 'c30', mapping: mapping };
+      const items = api.renderMessageRail([conv]);
+      assert.strictEqual(items.length, count);
+
+      const rail = dom.byId('message-rail');
+      const ticks = rail.querySelectorAll('.rail-tick');
+      assert.strictEqual(ticks.length, 9, 'в ленте должно быть окно из 9 тиков, а не ' + ticks.length);
+      assert.deepStrictEqual(ticks.map(t => t.getAttribute('data-rail-index')),
+        ['0', '1', '2', '3', '4', '5', '6', '7', '8']);
+      assert.ok(ticks[0].classList.contains('active'), 'активным должен быть тик 0');
+      assert.strictEqual(rail.querySelectorAll('.rail-panel-item').length, count,
+        'в панели должны быть все сообщения');
+    }
+  },
+  {
+    id: 'issue-p1-32b',
+    name: 'setRailActive сдвигает окно тиков за активным сообщением',
+    run() {
+      const { api, dom } = load();
+      const count = 30;
+      const mapping = { root: { children: ['0'] } };
+      for (let i = 0; i < count; i++) {
+        mapping[String(i)] = {
+          message: {
+            inserted_at: '2026-12-25T10:00:00',
+            fragments: [{ type: 'REQUEST', content: 'Сообщение ' + (i + 1) }]
+          },
+          children: i + 1 < count ? [String(i + 1)] : []
+        };
+      }
+      api.renderMessageRail([{ id: 'c30', mapping: mapping }]);
+      const rail = dom.byId('message-rail');
+
+      api.setRailActive(20);
+      let ticks = rail.querySelectorAll('.rail-tick');
+      assert.strictEqual(ticks.length, 9);
+      assert.deepStrictEqual(ticks.map(t => t.getAttribute('data-rail-index')),
+        ['16', '17', '18', '19', '20', '21', '22', '23', '24']);
+      assert.ok(ticks[4].classList.contains('active'), 'активным должен быть тик 20');
+      const rows = rail.querySelectorAll('.rail-panel-item');
+      assert.strictEqual(rows.length, count);
+      assert.ok(rows[20].classList.contains('active'), 'активная строка панели — 20');
+
+      api.setRailActive(29);
+      ticks = rail.querySelectorAll('.rail-tick');
+      assert.deepStrictEqual(ticks.map(t => t.getAttribute('data-rail-index')),
+        ['21', '22', '23', '24', '25', '26', '27', '28', '29']);
+      assert.ok(ticks[8].classList.contains('active'), 'активным должен быть тик 29');
+    }
+  },
+  {
+    id: 'issue-p1-32c',
+    name: 'CSS: тик ленты с шагом (max-height >= 24px), чтобы тики не сливались',
+    run() {
+      const { html } = loadApp();
+      const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+      const tick = /\.rail-tick\s*\{([^}]*)\}/.exec(style);
+      assert.ok(tick, 'нет правила .rail-tick');
+      const mh = /max-height\s*:\s*(\d+)px/.exec(tick[1]);
+      assert.ok(mh, 'у .rail-tick нет max-height в px: ' + tick[1].replace(/\s+/g, ' '));
+      assert.ok(parseInt(mh[1], 10) >= 24,
+        'max-height тика слишком маленький для отступов: ' + mh[1] + 'px');
+    }
   }
 
 ];

@@ -49,6 +49,19 @@
   `attach --file '<локальная копия>' --name '#!binbash.txt' --title Nextcloud` → запись
   заменена без дублей (`скопировано: 0`), `export` — `без изменений: 290`.
 
+### Перемотка: окно тиков (P1-32)
+
+- `data.html`: лента больше не показывает все тики на длинном чате (на 388 сообщениях они
+  сливались в сплошную серую полосу): `RAIL_WINDOW_SIZE = 9`, `railWindowRange(center)`,
+  `renderRailTicks(center)` — в ленте окно из ~9 тиков вокруг активного сообщения; при
+  прокрутке `setRailActive` сдвигает окно; активный тик определяется по `data-rail-index`.
+  Панель превью по-прежнему содержит все сообщения (со скроллом).
+- CSS: `.rail-tick { max-height: 40px; }` — тики с шагом (как в веб-чате DeepSeek).
+- Тесты: `issue-p1-32a` (30 сообщений → 9 тиков 0…8, панель — 30 строк), `issue-p1-32b`
+  (`setRailActive(20)` → окно 16…24, `setRailActive(29)` → 21…29), `issue-p1-32c`
+  (`max-height` тика ≥ 24px). Проверено скриншотами headless Chrome (30 и 388 сообщений).
+- Документация: `docs.md`, `docs/CONTRIBUTING.md`.
+
 ### Перемотка: панель строк и подсказка (P1-31)
 
 - `data.html`: `.rail-panel-item` больше не сжимается flex-ом (`flex: 0 0 auto; min-height:
@@ -129,7 +142,7 @@
   `issue-p1-25f` (attach, ссылки в export, блок в вьюере).
 - `tests/archives.test.js` → `issue-p1-26a` … `issue-p1-26c` (реестр/отчёт),
   `issue-p1-27a` … `issue-p1-27d` (локальные файлы по реестру, ошибки, смешанные записи).
-- Итог: `node tests/run-tests.js` → **112 passed, 0 failed** (16 guard + 96 приёмочных).
+- Итог: `node tests/run-tests.js` → **115 passed, 0 failed** (16 guard + 99 приёмочных).
 
 ### Документация
 

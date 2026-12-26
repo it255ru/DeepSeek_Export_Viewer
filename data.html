@@ -632,7 +632,7 @@
         flex: 1 1 0;
         width: 22px;
         min-height: 0;
-        max-height: 14px;
+        max-height: 40px;
         padding: 0;
         border: none;
         background: transparent;
@@ -2336,6 +2336,8 @@
       var railMessages = [];
       var railActiveIndex = -1;
       var railPanelHideTimer = null;
+      var RAIL_WINDOW_SIZE = 9;
+      var railWindowStart = 0;
 
       function openRailPanel() {
           var rail = document.getElementById('message-rail');
@@ -2407,6 +2409,39 @@
           return items;
       }
 
+      // Окно тиков: в ленте показываем RAIL_WINDOW_SIZE тиков вокруг активного сообщения
+      function railWindowRange(center) {
+          var total = railMessages.length;
+          var size = Math.min(RAIL_WINDOW_SIZE, total);
+          var start = center - Math.floor(size / 2);
+          if (start < 0) start = 0;
+          if (start + size > total) start = total - size;
+          return { start: start, end: start + size };
+      }
+
+      function renderRailTicks(center) {
+          var rail = document.getElementById('message-rail');
+          if (!rail) return;
+          var old = rail.querySelectorAll('.rail-tick');
+          for (var k = 0; k < old.length; k++) {
+              if (old[k].parentNode) old[k].parentNode.removeChild(old[k]);
+          }
+          if (!railMessages.length) {
+              railWindowStart = 0;
+              return;
+          }
+          var range = railWindowRange(center);
+          railWindowStart = range.start;
+          for (var i = range.start; i < range.end; i++) {
+              var tick = document.createElement('button');
+              tick.className = 'rail-tick';
+              tick.setAttribute('type', 'button');
+              tick.setAttribute('data-rail-index', String(i));
+              tick.setAttribute('title', railMessages[i].tooltip);
+              rail.appendChild(tick);
+          }
+      }
+
       function setRailActive(index) {
           var rail = document.getElementById('message-rail');
           if (!rail) return;
@@ -2414,11 +2449,16 @@
               index = railMessages.length ? 0 : -1;
           }
           railActiveIndex = index;
+          var windowSize = Math.min(RAIL_WINDOW_SIZE, railMessages.length);
+          if (index >= 0 && (index < railWindowStart || index >= railWindowStart + windowSize)) {
+              renderRailTicks(index);
+          }
           var ticks = rail.querySelectorAll('.rail-tick');
           var rows = rail.querySelectorAll('.rail-panel-item');
           var i;
           for (i = 0; i < ticks.length; i++) {
-              if (i === index) ticks[i].classList.add('active');
+              var tickIndex = parseInt(ticks[i].getAttribute('data-rail-index'), 10);
+              if (tickIndex === index) ticks[i].classList.add('active');
               else ticks[i].classList.remove('active');
           }
           for (i = 0; i < rows.length; i++) {
@@ -2443,13 +2483,6 @@
           var panel = document.createElement('div');
           panel.className = 'rail-panel';
           for (var i = 0; i < railMessages.length; i++) {
-              var tick = document.createElement('button');
-              tick.className = 'rail-tick';
-              tick.setAttribute('type', 'button');
-              tick.setAttribute('data-rail-index', String(i));
-              tick.setAttribute('title', railMessages[i].tooltip);
-              rail.appendChild(tick);
-
               var row = document.createElement('div');
               row.className = 'rail-panel-item';
               row.setAttribute('data-rail-index', String(i));
@@ -2463,6 +2496,8 @@
           panel.addEventListener('mouseenter', openRailPanel);
           panel.addEventListener('mouseleave', scheduleRailPanelClose);
           rail.appendChild(panel);
+          railWindowStart = 0;
+          renderRailTicks(0);
           rail.classList.add('show');
           setRailActive(0);
           return railMessages;
